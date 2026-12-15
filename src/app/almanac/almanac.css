@@ -1,0 +1,11 @@
+body:has(.edition) {background:#53815c;padding:clamp(8px,3vw,38px);height:auto}
+body:has(.edition) .site-footer {display:none}
+.edition {max-width:850px;margin:auto;padding:clamp(16px,5vw,58px);border:var(--rim);box-shadow:var(--shadow);background:var(--ink);border-radius:18px;overflow-wrap:anywhere;font-size:16px}
+.edition nav {display:flex;justify-content:space-between;font-weight:800;gap:10px}
+.edition h1,.edition h2 {font-family:var(--f-display);line-height:1.12;margin-bottom:12px}
+.edition h1 {font-size:clamp(36px,6vw,64px);border-bottom:3px double var(--line-2);padding-bottom:14px}
+.edition h2 {color:#864320;font-size:26px}
+.edition .entry {border-top:1px solid var(--line);padding-top:12px}
+.edition .attribution {margin-top:22px}
+.edition.mini {font-size:14px;max-width:600px;padding:18px}
+.edition.mini h2 {font-size:21px}

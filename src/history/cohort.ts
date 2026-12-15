@@ -41,7 +41,7 @@ export function survival(members: CohortMember[]): SurvivalRow[] {
   for (const m of members) {
     for (const k of MARKS) {
       const r = m.results[k.id];
-      if (!r) continue;
+      if (!r || r.liq===null) continue;
       for (const lp of [m.launchpad, "all"]) {
         const key = `${k.id}|${lp}`;
         const row = acc.get(key) ?? { mark: k.id, launchpad: lp, n: 0, alive: 0, rate: null };

@@ -1,4 +1,5 @@
 import "server-only";
+import type { Observation } from "@/almanac/facts";
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,6 +25,7 @@ class Recorder {
     this.db = new Database(file);
     this.db.pragma("journal_mode = WAL");
     this.db.exec(`
+      create table if not exists editions (ts integer primary key, town text not null);
       create table if not exists meta (k text primary key, v text);
       create table if not exists tokens (address text primary key, symbol text, first_seen_at integer, first_liq real, peak_liq real);
       create table if not exists samples (ts integer, address text, liq real, vol24 real, holders integer, primary key (ts, address));
@@ -94,6 +96,16 @@ class Recorder {
         put.run(next.pool, next.token, next.symbol, next.launchpad, next.t0, next.seenAt, JSON.stringify(next.results));
       }
     })();
+  }
+
+  comparison(current:Observation): Observation|null {
+    const ts=Date.parse(current.at);
+    const start=ts-86_400_000;
+    const last=this.db.prepare("select max(ts) as ts from editions").get() as {ts:number|null};
+    if(last.ts===null || ts-last.ts>=RECORD_EVERY_MS) this.db.prepare("insert or ignore into editions values(?,?)").run(ts,JSON.stringify(current));
+    this.db.prepare("delete from editions where ts<?").run(start);
+    const row=this.db.prepare("select town from editions where ts>=? and ts<? order by ts limit 1").get(start,ts) as {town:string}|undefined;
+    return row ? JSON.parse(row.town) as Observation : null;
   }
 
   cohortMembers(): CohortMember[] {

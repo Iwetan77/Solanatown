@@ -1,4 +1,5 @@
 import "server-only";
+import {observeTown} from "@/almanac/facts";
 import { cg, CgError } from "./coingecko";
 import { NETWORK } from "./cgConfig";
 import { recorder } from "./recorder";
@@ -119,7 +120,7 @@ async function build(first: boolean): Promise<VillageSnapshot> {
   const trades: Record<string, TradeLite[]> = {};
   for (const t of tokens) { const tr = tradeCache.get(t.address); if (tr) trades[t.address] = tr; }
 
-  return {
+  const snapshot:VillageSnapshot = {
     generatedAt: new Date(now).toISOString(),
     network: "solana",
     tokens,
@@ -129,6 +130,8 @@ async function build(first: boolean): Promise<VillageSnapshot> {
     coverage: { tokensWithInfo: tokens.filter((t) => t.info).length, tokensTotal: tokens.length },
     attribution: ATTRIBUTION,
   };
+  if(tokens.length) rec.comparison(observeTown(snapshot));
+  return snapshot;
 }
 
 function refresh(first = false): Promise<VillageSnapshot> {
