@@ -103,18 +103,25 @@ export function landscape() {
     }
     ctx.lineJoin=ctx.lineCap="round";
     world();
-    for(const [i,path] of layout.roads.entries()){
+    // plots: a mown lot per house with a walkway from the door to the street; gardens get a darker patch
+    for(const g of layout.gardens) oval(g.x,g.z,1.35*g.scale,1.35*g.scale,"#7fbd4c");
+    for(const p of layout.buildings){
+      const ghost=p.district==="ghost-town";
+      ctx.save(); ctx.translate(p.x,p.z); ctx.rotate(-p.facing);
+      ctx.fillStyle=ghost?"#b9bba6":"#b4e070";
+      ctx.beginPath(); ctx.roundRect(-p.footprint-.55,-p.footprint-.45,2*p.footprint+1.1,2*p.footprint+1.15,.5); ctx.fill();
+      ctx.fillStyle=ghost?"#a29d86":"#e9c98a";
+      ctx.fillRect(-.24,.55*p.footprint,.48,.75+.45*p.footprint);
+      ctx.restore();
+    }
+    const width={main:2.1,street:1.6,avenue:1.9,spoke:1.5,ghost:1.4} as const;
+    for(const road of layout.roads){
       ctx.beginPath();
-      for(const [x,z] of path) ctx.lineTo(x,z);
-      ctx.lineWidth=i<2?1.6:1.1; ctx.strokeStyle="#c89d59"; ctx.stroke();
-      ctx.lineWidth-=.3; ctx.strokeStyle="#f1ce82"; ctx.stroke();
+      for(const [x,z] of road.path) ctx.lineTo(x,z);
+      ctx.lineWidth=width[road.kind]; ctx.strokeStyle=road.kind==="ghost"?"#8f8a76":"#c89d59"; ctx.stroke();
+      ctx.lineWidth-=.32; ctx.strokeStyle=road.kind==="ghost"?"#b3ad95":"#f1ce82"; ctx.stroke();
     }
     base();
-    for(let i=0;i<5;i++) {
-      ctx.beginPath(); ctx.moveTo(0,0);
-      ctx.quadraticCurveTo(8*Math.cos(i*1.257+.32),8*Math.sin(i*1.257+.32),13*Math.cos(i*1.257),13*Math.sin(i*1.257));
-      ctx.strokeStyle="#efd088"; ctx.lineWidth=1.1; ctx.stroke();
-    }
     oval(0,0,3.4,3.4,"#cf9b57"); oval(0,0,3.15,3.15,"#f6d58b");
     for(const [i,color] of ["#eed788","#8be7de","#46c5dc","#31acd6"].entries()) {
       ctx.strokeStyle=color;ctx.lineWidth=7-i*1.25;ctx.beginPath();

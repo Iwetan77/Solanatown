@@ -13,7 +13,7 @@ import type { TokenInfoLite, TokenSnap, TradeLite, VillageSnapshot } from "@/sha
  *   pool lists      ≤ 23 calls (trending×4, new×4, top×4, megafilter×11), TTL 40s
  *   token info      ≤ INFO_PER_REFRESH calls, TTL 30 min (fills progressively)
  *   trades          ≤ TRADES_PER_REFRESH calls, TTL 90s
- * Worst case ≈ 23 + 25 + 14 = 62 calls plus up to 10 cohort checks / 45s ≈ 96 rpm, well under the 300 rpm cap.
+ * Worst case ≈ 23 + 25 + 24 = 72 calls plus up to 10 cohort checks / 45s ≈ 110 rpm, well under the 300 rpm cap.
  */
 export const REFRESH_MS = 45_000;
 const LIST_TTL = 40_000;
@@ -21,7 +21,15 @@ const INFO_TTL = 30 * 60_000;
 const TRADES_TTL = 90_000;
 const INFO_PER_REFRESH = 25;
 const INFO_FIRST_BUILD = 90;
-const TRADES_PER_REFRESH = 14;
+const TRADES_PER_REFRESH = 24;
+/** of those, the busiest pools every time; the rest rotate through the town so walkers spread out */
+const TRADES_BUSIEST = 12;
+/** trades kept per pool in the snapshot (walkers use each wallet's latest trade only) */
+const TRADES_KEPT = 40;
+/** sampled trades stay on the map this long after their pool was last fetched */
+const TRADES_KEEP_MS = 10 * 60_000;
+const tradeStore = new Map<string, { at: number; list: TradeLite[] }>();
+let tradeCursor = 0;
 const MAX_TOKENS = 300;
 const N = NETWORK;
 
@@ -104,14 +112,18 @@ async function build(first: boolean): Promise<VillageSnapshot> {
   });
 
   // trades for the most active buildings → villagers (real wallets only)
-  const tradeCache = new Map<string, TradeLite[]>();
-  const active = [...tokens].sort((a, b) => (b.volume.h1 ?? 0) - (a.volume.h1 ?? 0)).slice(0, TRADES_PER_REFRESH);
+  const byActivity = [...tokens].sort((a, b) => (b.volume.h1 ?? 0) - (a.volume.h1 ?? 0));
+  const rest = byActivity.slice(TRADES_BUSIEST).filter((t) => (t.volume.h1 ?? 0) > 0);
+  const turn = TRADES_PER_REFRESH - TRADES_BUSIEST;
+  const rotating = rest.length ? Array.from({ length: Math.min(turn, rest.length) }, (_, i) => rest[(tradeCursor + i) % rest.length]!) : [];
+  tradeCursor = rest.length ? (tradeCursor + turn) % rest.length : 0;
+  const active = [...byActivity.slice(0, TRADES_BUSIEST), ...rotating];
   await pool(active, 5, async (t) => {
     const r = await counted(() => cg().get(`/onchain/networks/${N}/pools/${t.pool.address}/trades`, TradeList, TRADES_TTL));
-    if (r) tradeCache.set(t.address, r.data.map((d) => ({
+    if (r) tradeStore.set(t.address, { at: Date.now(), list: r.data.slice(0, TRADES_KEPT).map((d) => ({
       wallet: d.attributes.tx_from_address, kind: d.attributes.kind, usd: num(d.attributes.volume_in_usd),
       ts: d.attributes.block_timestamp, anomalous: d.attributes.is_anomalous ?? false,
-    })));
+    })) });
   });
 
   const rec = recorder();
@@ -131,7 +143,8 @@ async function build(first: boolean): Promise<VillageSnapshot> {
   tokens = tokens.map((t) => ({ ...t, history: hist.get(t.address) ?? null }));
 
   const trades: Record<string, TradeLite[]> = {};
-  for (const t of tokens) { const tr = tradeCache.get(t.address); if (tr) trades[t.address] = tr; }
+  for (const [address, kept] of tradeStore) if (now - kept.at > TRADES_KEEP_MS) tradeStore.delete(address);
+  for (const t of tokens) { const tr = tradeStore.get(t.address); if (tr) trades[t.address] = tr.list; }
 
   const snapshot:VillageSnapshot = {
     generatedAt: new Date(now).toISOString(),

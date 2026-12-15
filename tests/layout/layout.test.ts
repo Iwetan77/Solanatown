@@ -76,7 +76,7 @@ describe("layout", () => {
 
   it("keeps houses where they were across a refresh in which volume shares shift", () => {
     const L1 = computeLayout(m.buildings, m.districts);
-    const prev = new Map(L1.buildings.map((p) => [p.id, { x: p.x, z: p.z, district: p.district }]));
+    const prev = new Map(L1.buildings.map((p) => [p.id, { x: p.x, z: p.z, district: p.district, slot: p.slot }]));
     // next snapshot: every token's 24h volume moves by up to ±40%, so every sector angle changes
     const r = mulberry32(5);
     const next = buildModel(tokens.map((t) => ({ ...t, volume: { ...t.volume, h24: (t.volume.h24 ?? 0) * (0.6 + r() * 0.8) } })));

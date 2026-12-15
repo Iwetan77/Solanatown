@@ -201,8 +201,8 @@ export function buildModel(tokens: TokenSnap[], maxDistricts = 7): { buildings: 
 }
 
 export function footprintFor(liq: number | null): number {
-  if (liq === null || liq <= 0) return 0.7;
-  return 0.7 + Math.max(0, Math.min(1, (Math.log10(liq) - 3) / 5)) * 0.9;
+  if (liq === null || liq <= 0) return 0.9;
+  return 0.9 + Math.max(0, Math.min(1, (Math.log10(liq) - 3) / 5)) * 0.6;
 }
 
 export function fmt(n: number): string {

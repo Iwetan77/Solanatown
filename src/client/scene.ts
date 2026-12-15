@@ -38,9 +38,11 @@ const DT = 1 / 60;
 /** Walkers are drawn larger than their trade-size bucket alone so they read at overview zoom. */
 const WALKER_SCALE = 1.5;
 /** Walkers within this distance of a selected house walk over to it. */
-const FOCUS_RADIUS = 34 * WORLD;
+const FOCUS_RADIUS = 12;
 /** ...plus this many of the nearest walkers wherever they are, so a remote house still draws a crowd. */
-const FOCUS_CROWD = 24;
+const FOCUS_CROWD = 30;
+/** most recent traders of one house that walk at once */
+const WALKERS_PER_HOUSE = 12;
 
 /** Widest corner of any house part (gable eave) at scale 1. Houses are drawn at footprint / this,
  *  so a drawn house never reaches past the circle the layout reserved for it. */
@@ -296,7 +298,7 @@ export class VillageScene {
       list.forEach((b,i)=>{
         const p=placedById.get(b.id)!;
         basis.position.set(p.x,0,p.z);
-        basis.rotation.set(0,orientation(b),b.ghost?.19:0,"YXZ");
+        basis.rotation.set(0,p.facing,b.ghost?.19:0,"YXZ");
         basis.updateMatrix();
         this.dummy.position.set(0,0,0);
         this.dummy.rotation.set(0,0,0);
@@ -355,6 +357,35 @@ export class VillageScene {
       new THREE.BoxGeometry(1.9,.06,.08).rotateZ(.46).translate(0,.6,.86)
     ]);
     part(frame,live.filter(b=>b.scaffolding),()=>"#b47937");
+
+    // gardens on empty plots: round trees, bushes and pines (scenery, not data)
+    if (layout.gardens.length) {
+      const kinds = [
+        { parts: [[new THREE.CylinderGeometry(.12, .17, .9, 5).translate(0, .45, 0), "#8a5a35"], [new THREE.IcosahedronGeometry(.78, 0).translate(0, 1.45, 0), "#5aa83f"]] },
+        { parts: [[new THREE.IcosahedronGeometry(.55, 0).scale(1.25, .8, 1.1).translate(0, .38, 0), "#6fb544"], [new THREE.IcosahedronGeometry(.38, 0).translate(.5, .3, .25), "#4f9a3c"]] },
+        { parts: [[new THREE.CylinderGeometry(.1, .14, .6, 5).translate(0, .3, 0), "#7a4b2c"], [new THREE.ConeGeometry(.72, 1.9, 6).translate(0, 1.45, 0), "#2f8150"]] },
+      ] as const;
+      kinds.forEach((kind, k) => {
+        const list = layout.gardens.filter((g) => g.kind === k);
+        if (!list.length) return;
+        const geo = mergeGeometries(kind.parts.map(([g, col]) => {
+          const flat = g.index ? g.toNonIndexed() : g;
+          const n = flat.getAttribute("position").count, a = new Float32Array(n * 3), cc = new THREE.Color(col);
+          for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; }
+          flat.setAttribute("color", new THREE.BufferAttribute(a, 3));
+          return flat;
+        }));
+        const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true }), list.length);
+        list.forEach((g, i) => {
+          this.dummy.position.set(g.x, 0, g.z);
+          this.dummy.rotation.set(0, g.x * 7.3 + g.z, 0);
+          this.dummy.scale.setScalar(g.scale);
+          this.dummy.updateMatrix();
+          mesh.setMatrixAt(i, this.dummy.matrix);
+        });
+        this.dynamic.add(mesh);
+      });
+    }
 
     // heat rings (pulsed every frame) + emitters
     this.hotList = [];
@@ -436,7 +467,15 @@ export class VillageScene {
     }
     const visitor=this.sim.get("__you__");
     if(visitor)latest.delete(visitor.wallet);
-    const want = [...latest.entries()].sort((a, b) => (a[1].t.ts < b[1].t.ts ? 1 : -1)).slice(0, this.sim.max-Number(!!this.sim.get("__you__")));
+    // Newest trades first, fair share: each house gets up to WALKERS_PER_HOUSE walkers before any
+    // house gets more, so one busy token can't fill the town; leftover places go by recency.
+    const room = this.sim.max - Number(!!this.sim.get("__you__"));
+    const perHouse = new Map<string, number>();
+    const byTime = [...latest.entries()].sort((a, b) => (a[1].t.ts < b[1].t.ts ? 1 : -1));
+    const fair = byTime.filter(([, v]) => { const n = perHouse.get(v.building) ?? 0; perHouse.set(v.building, n + 1); return n < WALKERS_PER_HOUSE; });
+    const chosen = new Set(fair.slice(0, room).map(([w]) => w));
+    for (const [w] of byTime) { if (chosen.size >= room) break; chosen.add(w); }
+    const want = byTime.filter(([w]) => chosen.has(w));
     const keep = new Set(want.map(([w]) => w));
     for (const v of [...this.sim.villagers]) if (v.kind !== "you" && (!keep.has(v.id) || !this.byId.has(v.building))) this.sim.remove(v.id);
     for (const [wallet, { t, building }] of want) {
@@ -447,7 +486,7 @@ export class VillageScene {
       const exit: V2 = exitR ? { x: Math.cos(ang) * exitR, z: Math.sin(ang) * exitR } : { x: pick.placed.x + 12, z: pick.placed.z };
       const existing = this.sim.get(wallet);
       const road = t.kind==="sell" && pick.building.ring!=="ghost"
-        ? layout.roads.slice(2).map(line=>line.map(([x,z])=>({x,z}))).sort((a,b)=>distance(a.at(-1)!,exit)-distance(b.at(-1)!,exit))[0]
+        ? layout.roads.filter(r=>r.kind==="avenue").map(r=>r.path.map(([x,z])=>({x,z}))).sort((a,b)=>distance(a.at(-1)!,exit)-distance(b.at(-1)!,exit))[0]
         : undefined;
       if (existing && existing.building === building && existing.kind === t.kind && existing.tradeAt===t.ts) {
         Object.assign(existing,{home,exit,road});
@@ -458,7 +497,7 @@ export class VillageScene {
   }
 
   doorOf(p: Pick): V2 {
-    const rot = orientation(p.building);
+    const rot = p.placed.facing;
     const face = p.placed.footprint * 1.05 + 0.7;
     return { x: p.placed.x + Math.sin(rot) * face, z: p.placed.z + Math.cos(rot) * face };
   }
@@ -857,7 +896,6 @@ export class VillageScene {
 }
 
 function distance(a:V2,b:V2) {return Math.hypot(a.x-b.x,a.z-b.z);}
-function orientation(b: Building) { return ((hashString(b.id) % 5)-2)*.16; }
 
 function shapeOf(b: Building): number {
   return b.district === DOWNTOWN ? 1 : hashString(b.district) % SHAPES;

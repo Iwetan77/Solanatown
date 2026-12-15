@@ -19,7 +19,7 @@ pnpm dev
 
 Open [the village](http://localhost:3000). Set `COINGECKO_API_KEY` in the local file, choose `pro` or `demo` for `COINGECKO_API_TIER` and set `COINGECKO_RPM` within the plan limit. Use at most 100 on Demo. Keep the key off the client. A cold start waits for the first snapshot. Run one server per key so the process-local limiter covers all requests.
 
-Use the **search bar** to find a token by symbol, name or contract address, or a wallet by address. Select **Hottest** to inspect a spike or **Ghost Town** to examine thin or collapsed liquidity. Hover a roof for the underlying metrics, click a walker for the latest sampled trade, drag to orbit, right-drag to pan and scroll to zoom. The field guide explains the map. The trees, river, lake and hills are scenery.
+Use the **search bar** to find a token by symbol, name or contract address, or a wallet by address. Select **Hottest** to inspect a spike or **Ghost Town** to examine thin or collapsed liquidity. Hover a roof for the underlying metrics, click a walker for the latest sampled trade, drag to orbit, right-drag to pan and scroll to zoom. The field guide explains the map. The trees and gardens on empty plots, the river, lake and hills are scenery.
 
 ## How CoinGecko API is used
 
@@ -49,13 +49,13 @@ In the table, `N` expands to `/onchain/networks/solana`. Braced names are addres
 | `/onchain/pools/megafilter?networks=solana` | Additional long-tail, established and frontier pools |
 | `/ping` | Key tier check during probing |
 
-The live map samples up to 300 base tokens. Each uses its deepest observed pool. Districts use the first narrative category, then a launchpad category. Missing metadata stays separate from a known empty category list. Long-tail volume excludes Downtown majors and ghosts. Roof color and style indicate district, height and footprint scale with liquidity, cracks indicate concentration and boards mark raised security flags. A scaffold marks a pool under 24 hours old.
+The live map samples up to 300 base tokens. Each uses its deepest observed pool. Districts use the first narrative category, then a launchpad category. Missing metadata stays separate from a known empty category list. Long-tail volume excludes Downtown majors and ghosts. Houses stand on plots along ring streets and face the road; straight avenues split the districts. Roof color and style indicate district, height and footprint scale with liquidity, cracks indicate concentration and boards mark raised security flags. A scaffold marks a pool under 24 hours old.
 
 Heat compares the last hour with the hourly rate over the preceding portion of the 24-hour window, shortened for young pools. A flame requires at least 3× and $2,000 in the last hour. Zero or insufficient history yields unknown. Ghosts have under $1,000 liquidity or a drop of at least 80% from an observed peak of $5,000 or more.
 
 ## How Solana is used
 
-Every displayed pool comes from Solana. Town Hall copies the full mint and links to Solscan. Each walker is a wallet: an orange shirt means its last sampled trade was a buy, blue means a sell, and size follows USD trade buckets. Skin tone and hair vary per wallet and carry no meaning. Only the last sampled trade per wallet is shown, up to 400 walkers. Selecting a house draws a crowd: the wallets that traded it plus the nearest walkers. That movement is a UI interaction, not a trade.
+Every displayed pool comes from Solana. Town Hall copies the full mint and links to Solscan. Each walker is a wallet: an orange shirt means its last sampled trade was a buy, blue means a sell, and size follows USD trade buckets. Skin tone and hair vary per wallet and carry no meaning. Only the last sampled trade per wallet is shown, up to 400 walkers. Trades are sampled from the 12 busiest pools on every refresh plus 12 that rotate through the rest, and each house first gets up to 12 of its newest traders before any house gets more, so one busy token can't fill the town. Selecting a house draws a crowd: the wallets that traded it plus the nearest walkers. That movement is a UI interaction, not a trade.
 
 **Search** takes a symbol, a contract address or a wallet. Tokens on the map open their Town Hall. A full address that isn't on the map goes to `/api/lookup/{address}`, which asks CoinGecko whether it is a Solana token (price, liquidity, volume, FDV) or a wallet (portfolio value, realized and unrealized PnL, top holdings, best and worst realized trades). Holdings that have a house here are one click away. A wallet that is walking in the village is followed by the camera. Lookups have their own budget of 30 a minute inside the shared 300 rpm limit, so searches never starve the village refresh.
 
@@ -91,7 +91,7 @@ On the original WSL host, export `LD_LIBRARY_PATH=$HOME/.cache/pw-libs/root/usr/
 
 ## Honest limitations
 
-- The map is a rotating sample. District area follows observed volume share, with minimum widths for readability, and a district is widened when it needs room for its houses (for example, many tokens whose CoinGecko categories haven't loaded yet). The labels always show the real share. Crowded lots can spill into a neighboring maturity band within the same district. Use the displayed percentages and raw metrics.
+- The map is a rotating sample. District area follows observed volume share, with minimum widths for readability, and a district is widened when it needs room for its houses (for example, many tokens whose CoinGecko categories haven't loaded yet). The labels always show the real share. If a district's plots run out, a house can move to the other maturity band of the same district; Town Hall says so. Use the displayed percentages and raw metrics.
 - A verdict starts at 100 and floors at zero. Unknown checks are skipped and listed, so a high score with sparse data offers little evidence. The latest 30 liquidity events can cover less than a day. Large turnover alone cannot establish wash trading. Scores are heuristics. They do not provide investment advice.
 - [Replay](http://localhost:3000/replay) follows up to 60 current long-tail pools by volume through 168 completed hourly slots. It shows price and volume only. The current selection introduces survivorship bias. Missing candles remain unknown.
 - SQLite stores observations every five minutes while running. Peak liquidity is token-level across observed main pools. Pool switches can affect the comparison. The Almanac compares available observations within a day and only counts ghost transitions among matching tokens. Coverage can change while category metadata loads.

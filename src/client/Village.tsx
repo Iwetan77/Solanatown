@@ -46,7 +46,7 @@ export default function Village() {
         // Houses keep their spots across refreshes; only new or displaced ones move.
         const m = buildModel(s.tokens);
         const l = computeLayout(m.buildings, m.districts, 7, spots.current);
-        spots.current = new Map(l.buildings.map((p) => [p.id, { x: p.x, z: p.z, district: p.district }]));
+        spots.current = new Map(l.buildings.map((p) => [p.id, { x: p.x, z: p.z, district: p.district, slot: p.slot }]));
         setData({ snap: s, layout: l });
         setError(null);
       } catch (e) {
@@ -186,7 +186,8 @@ export default function Village() {
         <small>{walker.tradeAt ? new Date(walker.tradeAt).toLocaleString() : "unknown"}</small>
         {walker.kind!=="you" && <button className="primary report" onClick={()=>void lookupWallet(walker.wallet)}>Full wallet report</button>}
       </aside>}
-      <TownHall key={selected?.id ?? "none"} building={selected} snap={snap} onClose={() => select(null)} districts={model?.districts ?? []} />
+      <TownHall key={selected?.id ?? "none"} building={selected} snap={snap} onClose={() => select(null)} districts={model?.districts ?? []}
+        outOfRing={!!selected && !!layout?.buildings.find((p) => p.id === selected.id)?.ringFallback} />
     </div>
   );
 }

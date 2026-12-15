@@ -38,7 +38,7 @@ export function verdictInputFor(b: Building, d: TokenDetail | null, snap: Villag
   };
 }
 
-export function TownHall({ building, snap, onClose, districts }: { building: Building | null; snap: VillageSnapshot | null; onClose: () => void; districts: District[] }) {
+export function TownHall({ building, snap, onClose, districts, outOfRing = false }: { building: Building | null; snap: VillageSnapshot | null; onClose: () => void; districts: District[]; outOfRing?: boolean }) {
   const [detail, setDetail] = useState<TokenDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -84,6 +84,7 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
         <div>
           <h2>{b.symbol}</h2>
           <p className="th-name">{b.name} · {district?.name ?? b.district}{b.ghost ? " · Ghost Town" : ""}</p>
+          {outOfRing && <p className="th-name">Stands in the {b.ring === "frontier" ? "middle" : "frontier"} ring: its district had no free plot in the {b.ring} ring.</p>}
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Close Town Hall">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" stroke="currentColor" strokeWidth="1.6" /></svg>

@@ -43,8 +43,8 @@ export const HEIGHT = {
   /** height = log10(liquidity) mapped from [minLog, maxLog] to [min, max] world units. */
   minLog: 3,
   maxLog: 8,
-  min: 0.9,
-  max: 5.5,
+  min: 1.0,
+  max: 3.4,
 } as const;
 
 export const VILLAGERS = {
