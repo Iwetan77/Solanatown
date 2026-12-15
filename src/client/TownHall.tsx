@@ -17,7 +17,8 @@ export function verdictInputFor(b: Building, d: TokenDetail | null, snap: Villag
   let removed: number | null = null;
   if (d?.liquidityEvents.ok) {
     const since = Date.now() - 24 * 3600_000;
-    removed = d.liquidityEvents.value.filter((e) => /remove/i.test(e.kind) && Date.parse(e.ts) >= since).reduce((s, e) => s + (e.usd ?? 0), 0);
+    const events = d.liquidityEvents.value.filter(e=>/remove/i.test(e.kind) && Date.parse(e.ts)>=since);
+    if(events.every(e=>e.usd!==null)) removed=events.reduce((sum,e)=>sum+e.usd!,0);
   }
   return {
     symbol: b.symbol,
@@ -42,6 +43,7 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [share, setShare] = useState<{ url: string; blob: Blob } | null>(null);
+  useEffect(()=>()=>{if(share) URL.revokeObjectURL(share.url);},[share]);
   const loading = Boolean(building) && !detail && !err;
 
   // parent keys this component by token, so state starts fresh for each building
@@ -65,7 +67,8 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
     (window as unknown as { __lastCopied?: string }).__lastCopied = b.id;
   };
   const makeShare = async () => {
-    const blob = await renderShareCard(b, v, district?.name ?? b.district);
+    const input=verdictInputFor(b,detail,snap);
+    const blob = await renderShareCard({...b,metrics:{...b.metrics,top10Pct:input.top10Pct}}, v, district?.name ?? b.district);
     const url = URL.createObjectURL(blob);
     setShare({ url, blob });
     (window as unknown as { __lastShare?: { size: number; type: string } }).__lastShare = { size: blob.size, type: blob.type };
@@ -100,7 +103,7 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
           <span className="band">{v.band}</span>
         </div>
         <p className="verdict-lede">
-          {v.reasons.length === 0 ? "No rule deducted a point." : `${v.reasons.length} rule${v.reasons.length > 1 ? "s" : ""} deducted ${100 - v.score} points.`}
+          {v.reasons.length === 0 ? "No checked rule deducted a point." : `${v.reasons.length} rule${v.reasons.length > 1 ? "s" : ""} deducted ${v.reasons.reduce((n,r)=>n+r.points,0)} points. Scores stop at zero.`}
           {loading && " Checking holders and security…"}
         </p>
         <ol className="reasons">
@@ -123,7 +126,7 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
       </section>
 
       <section className="share">
-        <button className="primary" onClick={makeShare} data-testid="share">Make share card</button>
+        <button className="primary" disabled={loading} onClick={makeShare} data-testid="share">Make share card</button>
         {share && (
           <div className="share-out">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -139,16 +142,17 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
       <section className="metrics">
         <Metric label="Liquidity (main pool)" value={money(b.metrics.liquidityUsd)} />
         <Metric label="Liquidity (all pools)" value={money(detail?.totalLiquidityUsd)} />
-        <Metric label="Price" value={detail?.priceUsd ? `$${detail.priceUsd.toPrecision(4)}` : "unknown"} />
+        <Metric label="Price" value={detail?.priceUsd != null ? `$${detail.priceUsd.toPrecision(4)}` : "unknown"} />
         <Metric label="FDV" value={money(b.metrics.fdvUsd)} />
         <Metric label="Volume 24h" value={money(b.metrics.volumeH24)} />
-        <Metric label="Heat (1h vs own baseline)" value={b.heatRatio === null ? "no baseline" : `${b.heatRatio.toFixed(2)}×`} />
+        <Metric label="Heat (1h vs own baseline)" value={b.heatRatio === null ? "unknown" : `${b.heatRatio.toFixed(2)}×`} />
         <Metric label="Pool age" value={b.metrics.ageHours === null ? "unknown" : b.metrics.ageHours < 48 ? `${b.metrics.ageHours.toFixed(1)} hours` : `${(b.metrics.ageHours / 24).toFixed(0)} days`} />
-        <Metric label="Holders" value={b.metrics.holders === null ? "unknown" : b.metrics.holders.toLocaleString()} />
+        <Metric label="Holders" value={((detail?.info.ok?detail.info.value.holders:null)??b.metrics.holders)?.toLocaleString()??"unknown"} />
+        <Metric label="Top 10 ownership" value={((detail?.info.ok?detail.info.value.top10Pct:null)??b.metrics.top10Pct)?.toFixed(2).concat("%")??"unknown"} />
       </section>
 
       <section>
-        <h3>Price · last 7 days, hourly</h3>
+        <h3>Price · up to 7 days · {detail?.ohlcv.ok ? detail.ohlcv.value.length : "unknown"} hourly candles</h3>
         {detail ? (detail.ohlcv.ok ? <PriceChart rows={detail.ohlcv.value} /> : <p className="muted">Unknown: {detail.ohlcv.reason}</p>) : <p className="muted">{err ?? "Loading…"}</p>}
       </section>
 
@@ -157,7 +161,7 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
         {detail ? (detail.holders.ok ? (
           <ol className="holders">
             {detail.holders.value.list.slice(0, 10).map((h) => (
-              <li key={h.address}><code className="num">{short(h.address)}</code>{h.label && <span className="tag">{h.label}</span>}<span className="num">{h.pct === null ? "?" : `${h.pct.toFixed(2)}%`}</span></li>
+              <li key={h.address}><code className="num">{short(h.address)}</code>{h.label && <span className="tag">{h.label}</span>}<span className="num">{h.pct === null ? "unknown" : `${h.pct.toFixed(2)}%`}</span></li>
             ))}
           </ol>
         ) : <p className="muted">Unknown: {detail.holders.reason}</p>) : <p className="muted">Loading…</p>}
@@ -173,14 +177,14 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
               <Flag label="Mint authority" v={info.mintAuthority} bad="yes" />
               <Flag label="Freeze authority" v={info.freezeAuthority} bad="yes" />
               <Flag label="Honeypot" v={info.honeypot} bad="yes" />
-              <li><span>Launchpad</span><span className="num">{info.launchpad ? (info.launchpad.completed ? "graduated" : `${info.launchpad.graduationPct ?? "?"}% to graduation`) : "none reported"}</span></li>
+              <li><span>Launchpad</span><span className="num">{info.launchpad ? (info.launchpad.completed ? "graduated" : `${info.launchpad.graduationPct ?? "unknown"}% to graduation`) : "none reported"}</span></li>
             </ul>
           );
         })()}
       </section>
 
       <section>
-        <h3>Liquidity added / removed</h3>
+        <h3>Liquidity events · latest {detail?.liquidityEvents.ok ? detail.liquidityEvents.value.length : "unknown"}</h3>
         {detail ? (detail.liquidityEvents.ok ? (
           detail.liquidityEvents.value.length ? (
             <ul className="events">
@@ -195,7 +199,7 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
       <section>
         <h3>Pools</h3>
         {detail?.pools.length ? (
-          <ul className="pools">{detail.pools.slice(0, 5).map((p) => <li key={p.address}><span>{p.name}</span><span className="muted">{p.dex ?? "?"}</span><span className="num">{money(p.liquidityUsd)}</span></li>)}</ul>
+          <ul className="pools">{detail.pools.slice(0, 5).map((p) => <li key={p.address}><span>{p.name}</span><span className="muted">{p.dex ?? "unknown"}</span><span className="num">{money(p.liquidityUsd)}</span></li>)}</ul>
         ) : <p className="muted">{detail ? "No pools reported." : "Loading…"}</p>}
       </section>
 
@@ -224,14 +228,15 @@ function PriceChart({ rows }: { rows: Array<[number, number, number, number, num
   const y = (p: number) => (hi === lo ? H / 2 : H - ((p - lo) / (hi - lo)) * (H - 8) - 4);
   const path = closes.map((c, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(c).toFixed(1)}`).join("");
   const first = closes[0]!, last = closes[closes.length - 1]!;
-  const chg = ((last - first) / first) * 100;
+  const chg = first>0 ? ((last-first)/first)*100 : null;
+  const change=chg===null?"unknown":(chg>=0?"+":"")+chg.toFixed(1)+"%";
   return (
     <figure className="chart">
-      <svg viewBox={`0 0 ${W} ${H + VH}`} role="img" aria-label={`Price ${chg >= 0 ? "up" : "down"} ${Math.abs(chg).toFixed(1)}% over ${rows.length} hours`}>
-        {rows.map((r, i) => <rect key={r[0]} x={x(i) - 0.8} y={H + VH - (r[5] / vmax) * VH} width={1.6} height={(r[5] / vmax) * VH} fill="#4a4460" />)}
-        <path d={path} fill="none" stroke={chg >= 0 ? "#8fd19e" : "#ff6b5a"} strokeWidth="1.6" />
+      <svg viewBox={`0 0 ${W} ${H + VH}`} role="img" aria-label={`Price change ${change} across ${rows.length} hourly candles`}>
+        {rows.map((r, i) => <rect key={r[0]} x={x(i) - 0.8} y={H + VH - (r[5] / vmax) * VH} width={1.6} height={(r[5] / vmax) * VH} fill="#4a4460"><title>{new Date(r[0]*1000).toISOString()} · close ${r[4]} · volume ${r[5]}</title></rect>)}
+        <path d={path} fill="none" stroke={(chg??0) >= 0 ? "#26703a" : "#b72d21"} strokeWidth="1.6" />
       </svg>
-      <figcaption className="num">{rows.length} hourly candles · {chg >= 0 ? "+" : ""}{chg.toFixed(1)}% · high ${hi.toPrecision(3)} · low ${lo.toPrecision(3)}</figcaption>
+      <figcaption className="num">{rows.length} hourly candles · {change} · high ${hi.toPrecision(3)} · low ${lo.toPrecision(3)}</figcaption>
     </figure>
   );
 }

@@ -1,0 +1,18 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`explains every trigger with its own value and floors the score 1`] = `
+[
+  "A honeypot warning (1 flag) means buyers may be unable to sell.",
+  "Only $5.0K of liquidity backs the main pool, so a small sell moves the price hard.",
+  "Liquidity fell 80% from the $25.0K peak we recorded.",
+  "Top 10 wallets hold 71% of supply.",
+  "Mint authority is still enabled (1 authority), so new supply can be created.",
+  "Freeze authority is still enabled (1 authority), so holders' tokens can be frozen.",
+  "$1.3K in removals appears in the sampled 24h events (25% of what remains).",
+  "The pool is only 2 hours old.",
+  "24h volume is 55x the pool's liquidity, which warrants checking for wash trading.",
+  "The developer wallet still holds 12% of supply.",
+  "GeckoTerminal trust score is 17/100.",
+  "There were 21 sells and 0 buys in the last hour.",
+]
+`;

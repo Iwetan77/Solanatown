@@ -63,41 +63,42 @@ export async function renderShareCard(b: Building, v: Verdict, districtName: str
 
   const X = 520;
   g.fillStyle = "#efe7d8";
-  g.font = "600 64px Fraunces, Georgia, serif";
-  g.fillText(b.symbol.slice(0, 14), X, 110);
-  g.font = "400 22px 'IBM Plex Sans', sans-serif";
+  g.font = "600 64px Fredoka, Georgia, serif";
+  g.fillText(b.symbol.slice(0, 14), X, 110, 640);
+  g.font = "400 22px 'Nunito', sans-serif";
   g.fillStyle = "#c9bfae";
-  g.fillText(`${b.name.slice(0, 36)} · ${districtName.slice(0, 28)}`, X, 148);
+  g.fillText(`${b.name.slice(0, 36)} · ${districtName.slice(0, 28)}`, X, 148, 640);
 
-  g.font = "700 120px 'IBM Plex Mono', monospace";
+  g.font = "700 120px 'Nunito', monospace";
   g.fillStyle = BAND_COLOR[v.band];
   g.fillText(String(v.score), X, 280);
   const sw = g.measureText(String(v.score)).width;
-  g.font = "600 40px Fraunces, Georgia, serif";
+  g.font = "600 40px Fredoka, Georgia, serif";
   g.fillText(v.band, X + sw + 24, 268);
-  g.font = "400 20px 'IBM Plex Sans', sans-serif";
+  g.font = "400 20px 'Nunito', sans-serif";
   g.fillStyle = "#c9bfae";
   const top = v.reasons[0];
   wrap(g, top ? `${top.text} (−${top.points})` : "No rule deducted a point.", X, 318, 640, 26, 2);
 
+  g.fillText(`Unchecked rules · ${v.unchecked.length}`,X,384);
   const metrics: Array<[string, string]> = [
     ["Liquidity", b.metrics.liquidityUsd === null ? "unknown" : `$${fmt(b.metrics.liquidityUsd)}`],
     ["Top-10 hold", b.metrics.top10Pct === null ? "unknown" : `${b.metrics.top10Pct.toFixed(1)}%`],
-    ["Heat vs own baseline", b.heatRatio === null ? "no baseline" : `${b.heatRatio.toFixed(1)}×`],
+    ["Heat vs own baseline", b.heatRatio === null ? "unknown" : `${b.heatRatio.toFixed(1)}×`],
   ];
   metrics.forEach(([k, val], i) => {
     const x = X + i * 220;
-    g.fillStyle = "#9a9183"; g.font = "400 18px 'IBM Plex Sans', sans-serif"; g.fillText(k, x, 420);
-    g.fillStyle = "#efe7d8"; g.font = "700 34px 'IBM Plex Mono', monospace"; g.fillText(val, x, 462);
+    g.fillStyle = "#c9bfae"; g.font = "400 18px 'Nunito', sans-serif"; g.fillText(k, x, 420);
+    g.fillStyle = "#efe7d8"; g.font = "700 34px 'Nunito', monospace"; g.fillText(val, x, 462);
   });
 
-  g.fillStyle = "#9a9183"; g.font = "400 18px 'IBM Plex Mono', monospace";
+  g.fillStyle = "#c9bfae"; g.font = "400 18px 'Nunito', monospace";
   g.fillText(`CA ${b.id.slice(0, 6)}…${b.id.slice(-6)}`, X, 560);
-  g.font = "400 17px 'IBM Plex Sans', sans-serif";
+  g.font = "400 17px 'Nunito', sans-serif";
   g.fillText("On-chain data provided by GeckoTerminal · Powered by CoinGecko API", X, 592);
-  g.fillStyle = "#ffc46b"; g.font = "600 22px Fraunces, Georgia, serif";
+  g.fillStyle = "#ffc46b"; g.font = "600 22px Fredoka, Georgia, serif";
   g.fillText("SolanaTown", 40, 50);
-  g.fillStyle = "#9a9183"; g.font = "400 16px 'IBM Plex Sans', sans-serif";
+  g.fillStyle = "#9a9183"; g.font = "400 16px 'Nunito', sans-serif";
   g.fillText(new Date().toUTCString().slice(5, 22) + " UTC", 40, 76);
 
   return new Promise((res, rej) => c.toBlob((bl) => (bl ? res(bl) : rej(new Error("canvas export failed"))), "image/png"));

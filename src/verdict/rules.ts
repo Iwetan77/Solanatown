@@ -32,11 +32,12 @@ export function usd(n: number): string {
   if (a >= 1) return `$${n.toFixed(0)}`;
   return `$${n.toPrecision(2)}`;
 }
-const pct = (n: number) => `${n.toFixed(n >= 10 ? 0 : 1)}%`;
+const pct = (n: number) => `${Number(n.toFixed(2))}%`;
 function ageText(h: number): string {
-  if (h < 1) return `${Math.max(1, Math.round(h * 60))} minutes`;
-  if (h < 48) return `${Math.round(h)} hours`;
-  return `${Math.round(h / 24)} days`;
+  if (h < 1/60) return "under 1 minute";
+  if (h < 1) return `${Math.floor(h * 60)} minutes`;
+  if (h < 48) return `${Math.floor(h)} hours`;
+  return `${Math.floor(h / 24)} days`;
 }
 
 type Rule = (v: VerdictInput) => { status: "deduct"; points: number; text: string } | { status: "pass"; text: string } | { status: "unknown"; text: string };
@@ -81,7 +82,7 @@ export const RULES: Record<string, Rule> = {
   honeypot: (v) => {
     if (v.honeypot === "unknown") return { status: "unknown", text: "Honeypot check returned unknown." };
     return v.honeypot === "yes"
-      ? { status: "deduct", points: 40, text: "Flagged as a honeypot (1 flag): buyers may be unable to sell." }
+      ? { status: "deduct", points: 40, text: "A honeypot warning (1 flag) means buyers may be unable to sell." }
       : { status: "pass", text: "Not flagged as a honeypot (0 flags)." };
   },
   age: (v) => {
@@ -99,26 +100,27 @@ export const RULES: Record<string, Rule> = {
     if (v.buysH1 === null || v.sellsH1 === null) return { status: "unknown", text: "Last-hour buy/sell counts are not available." };
     const n = v.buysH1 + v.sellsH1;
     if (n < 20) return { status: "pass", text: `Only ${n} trades in the last hour, too few to read pressure.` };
-    const ratio = v.sellsH1 / Math.max(1, v.buysH1);
+    if (!v.buysH1) return {status:"deduct",points:6,text:`There were ${v.sellsH1} sells and 0 buys in the last hour.`};
+    const ratio = v.sellsH1 / v.buysH1;
     if (ratio >= 2) return { status: "deduct", points: 6, text: `Sells outnumber buys ${ratio.toFixed(1)} to 1 in the last hour (${v.sellsH1} vs ${v.buysH1}).` };
     return { status: "pass", text: `${v.buysH1} buys vs ${v.sellsH1} sells in the last hour.` };
   },
   washRatio: (v) => {
     if (v.volumeH24 === null || v.liquidityUsd === null || v.liquidityUsd <= 0) return { status: "unknown", text: "Volume-to-liquidity ratio could not be computed." };
     const r = v.volumeH24 / v.liquidityUsd;
-    if (r >= 50) return { status: "deduct", points: 10, text: `24h volume is ${r.toFixed(0)}x the pool's liquidity, a pattern typical of wash trading.` };
+    if (r >= 50) return { status: "deduct", points: 10, text: `24h volume is ${r.toFixed(0)}x the pool's liquidity, which warrants checking for wash trading.` };
     return { status: "pass", text: `24h volume is ${r.toFixed(1)}x the pool's liquidity.` };
   },
   trust: (v) => {
     if (v.gtScore === null) return { status: "unknown", text: "GeckoTerminal trust score is not available." };
-    if (v.gtScore < 30) return { status: "deduct", points: 8, text: `GeckoTerminal trust score is ${v.gtScore.toFixed(0)}/100.` };
-    return { status: "pass", text: `GeckoTerminal trust score is ${v.gtScore.toFixed(0)}/100.` };
+    if (v.gtScore < 30) return { status: "deduct", points: 8, text: `GeckoTerminal trust score is ${v.gtScore}/100.` };
+    return { status: "pass", text: `GeckoTerminal trust score is ${v.gtScore}/100.` };
   },
   liquidityPulled: (v) => {
-    if (v.liquidityRemovedUsd24h === null) return { status: "unknown", text: "Liquidity add/remove events are not tracked for this DEX." };
+    if (v.liquidityRemovedUsd24h === null || v.liquidityUsd === null || v.liquidityUsd <= 0) return { status: "unknown", text: "Removed liquidity as a share of the remaining pool is unknown." };
     if (v.liquidityUsd !== null && v.liquidityUsd > 0 && v.liquidityRemovedUsd24h >= 0.2 * v.liquidityUsd)
-      return { status: "deduct", points: 15, text: `${usd(v.liquidityRemovedUsd24h)} of liquidity was removed in the last 24h (${pct((v.liquidityRemovedUsd24h / v.liquidityUsd) * 100)} of what remains).` };
-    return { status: "pass", text: `${usd(v.liquidityRemovedUsd24h)} of liquidity was removed in the last 24h.` };
+      return { status: "deduct", points: 15, text: `${usd(v.liquidityRemovedUsd24h)} in removals appears in the sampled 24h events (${pct((v.liquidityRemovedUsd24h / v.liquidityUsd) * 100)} of what remains).` };
+    return { status: "pass", text: `${usd(v.liquidityRemovedUsd24h)} in removals appears in the sampled 24h events.` };
   },
 };
 
