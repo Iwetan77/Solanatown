@@ -4,6 +4,8 @@ A live Solana token map for CoinGecko's Long Tail hackathon. A flame means a poo
 
 ![A sampled Solana village in daylight](docs/media/town.png)
 
+**Live:** https://solanatown-seven.vercel.app (Vercel, private Blob history store, CDN-cached API routes)
+
 ## Setup
 
 Use Node.js 24, pnpm 11, a writable local data directory and a WebGL 2 browser. The tested environment uses WSL Ubuntu. A CoinGecko key with Analyst access enables the full dataset.
