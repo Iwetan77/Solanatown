@@ -96,7 +96,30 @@ async function main() {
   await probe("pool", `/onchain/networks/${N}/pools/${tailPool}?include=base_token,quote_token,dex&include_volume_breakdown=true`);
   await probe("pool_ohlcv", `/onchain/networks/${N}/pools/${tailPool}/ohlcv/hour?aggregate=1&limit=168&currency=usd`);
   const trades = (await probe("pool_trades", `/onchain/networks/${N}/pools/${tailPool}/trades`)) as TradeList | undefined;
-  await probe("liquidity_events", `/onchain/networks/${N}/pools/${pool}/liquidity_events`);
+  // Liquidity events are tracked only for some DEXes ("not tracked for this network or DEX" -> HTTP 400).
+  // Try one pool per DEX until one is tracked, and record which DEXes were refused.
+  const byDex = new Map<string, string>();
+  for (const d of [...(top?.data ?? []), ...(trending?.data ?? [])]) {
+    const dex = (d.relationships as unknown as { dex?: { data?: { id: string } } }).dex?.data?.id ?? "?";
+    if (!byDex.has(dex)) byDex.set(dex, d.attributes.address);
+  }
+  const untracked: string[] = [];
+  let gotEvents = false;
+  for (const [dex, addr] of byDex) {
+    const r = await call(`/onchain/networks/${N}/pools/${addr}/liquidity_events`);
+    if (r.status === 200) {
+      fs.writeFileSync(path.join(OUT, "liquidity_events.json"), JSON.stringify(r.body, null, 2));
+      saved.push("liquidity_events");
+      console.log(`ok   ${"liquidity_events".padEnd(22)} dex=${dex}`);
+      gotEvents = true;
+      break;
+    }
+    untracked.push(`${dex} (HTTP ${r.status})`);
+  }
+  if (!gotEvents) { hardFail = true; console.log(`FAIL liquidity_events on every DEX: ${untracked.join(", ")}`); }
+  else if (untracked.length) console.log(`note liquidity_events not tracked for: ${untracked.join(", ")}`);
+  fs.writeFileSync(path.join(OUT, "_liquidity_dex_support.json"), JSON.stringify({ untracked }, null, 2));
+  void pool;
   await probe("token_info", `/onchain/networks/${N}/tokens/${token}/info`);
   await probe("token_data", `/onchain/networks/${N}/tokens/${token}?include=top_pools`);
   await probe("top_holders", `/onchain/networks/${N}/tokens/${token}/top_holders?holders=20`);

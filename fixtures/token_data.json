@@ -1,0 +1,346 @@
+{
+  "data": {
+    "id": "solana_2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+    "type": "token",
+    "attributes": {
+      "address": "2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+      "name": "Skynet",
+      "symbol": "SKYNET",
+      "decimals": 6,
+      "image_url": "https://assets.geckoterminal.com/c0b9v4orkkxk9qwoc628cgk4b8cj",
+      "coingecko_coin_id": null,
+      "total_supply": "999847041897606.0",
+      "normalized_total_supply": "999847041.897606",
+      "price_usd": "0.001790679265",
+      "fdv_usd": "1790405.36650308",
+      "total_reserve_in_usd": "93074.486905009484049681989331",
+      "volume_usd": {
+        "h24": "1413121.23413625"
+      },
+      "market_cap_usd": null,
+      "launchpad_details": {
+        "graduation_percentage": 100,
+        "completed": true,
+        "completed_at": "2026-09-09T15:28:38.000Z",
+        "migrated_destination_pool_address": "FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9"
+      }
+    },
+    "relationships": {
+      "top_pools": {
+        "data": [
+          {
+            "id": "solana_FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9",
+            "type": "pool"
+          },
+          {
+            "id": "solana_EWhJZaM3t89x8d8wUJ5WrP1TMW8CBFJuySF837EBD5Wo",
+            "type": "pool"
+          },
+          {
+            "id": "solana_GfY2vXuSQ5FiGyvp7xHEDoGz4bbQmMVYsTyEM7f4YBXL",
+            "type": "pool"
+          }
+        ]
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "solana_FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0017906792654055113057861856082628324219085110696895347373287106",
+        "base_token_price_native_currency": "0.0000319039411636911",
+        "quote_token_price_usd": "916.22144511219429232655930616978542653932211145579727723114",
+        "quote_token_price_native_currency": "16.415939686215",
+        "base_token_price_quote_token": "0.000001943473342",
+        "quote_token_price_base_token": "514542.689318192",
+        "address": "FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9",
+        "name": "SKYNET / ANTHRP",
+        "pool_created_at": "2026-09-09T15:28:39Z",
+        "token_price_usd": "0.0017906792654055113057861856082628324219085110696895347373287106",
+        "fdv_usd": "1790405.36609763",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0.03",
+          "m15": "2.69",
+          "m30": "24.03",
+          "h1": "32.09",
+          "h6": "273.6",
+          "h24": "544.95"
+        },
+        "transactions": {
+          "m5": {
+            "buys": 20,
+            "sells": 29,
+            "buyers": 13,
+            "sellers": 22,
+            "unique_traders": 32
+          },
+          "m15": {
+            "buys": 266,
+            "sells": 303,
+            "buyers": 121,
+            "sellers": 196,
+            "unique_traders": 287
+          },
+          "m30": {
+            "buys": 435,
+            "sells": 381,
+            "buyers": 188,
+            "sellers": 236,
+            "unique_traders": 371
+          },
+          "h1": {
+            "buys": 824,
+            "sells": 647,
+            "buyers": 339,
+            "sellers": 352,
+            "unique_traders": 593
+          },
+          "h6": {
+            "buys": 4601,
+            "sells": 3220,
+            "buyers": 1434,
+            "sellers": 1086,
+            "unique_traders": 1997
+          },
+          "h24": {
+            "buys": 6939,
+            "sells": 4964,
+            "buyers": 2128,
+            "sellers": 1515,
+            "unique_traders": 2715
+          }
+        },
+        "volume_usd": {
+          "m5": "4749.5315614247",
+          "m15": "58724.8147829416",
+          "m30": "75290.9932971132",
+          "h1": "137342.466332858",
+          "h6": "545219.803056567",
+          "h24": "855230.738916975"
+        },
+        "reserve_in_usd": "138900.0608"
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_Pren1FvFX6J3E4kXhJuCiAD5aDmGEb7qJRncwA8Lkhw",
+            "type": "token"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "raydium",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_EWhJZaM3t89x8d8wUJ5WrP1TMW8CBFJuySF837EBD5Wo",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.00177029078174896523496487302210387334742732845144477529448729504",
+        "base_token_price_native_currency": "0.0000317254664999531",
+        "quote_token_price_usd": "55.800307352429792202718413529562504475901470178",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.0000317254665",
+        "quote_token_price_base_token": "31520.4190930172",
+        "address": "EWhJZaM3t89x8d8wUJ5WrP1TMW8CBFJuySF837EBD5Wo",
+        "name": "SKYNET / SOL",
+        "pool_created_at": "2026-12-14T23:02:00Z",
+        "token_price_usd": "0.00177029078174896523496487302210387334742732845144477529448729504",
+        "fdv_usd": "1770024.46099911",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "-0.1",
+          "m15": "8.82",
+          "m30": "31.37",
+          "h1": "28.44",
+          "h6": "109.35",
+          "h24": "109.35"
+        },
+        "transactions": {
+          "m5": {
+            "buys": 23,
+            "sells": 19,
+            "buyers": 18,
+            "sellers": 16,
+            "unique_traders": 33
+          },
+          "m15": {
+            "buys": 218,
+            "sells": 398,
+            "buyers": 128,
+            "sellers": 217,
+            "unique_traders": 315
+          },
+          "m30": {
+            "buys": 437,
+            "sells": 482,
+            "buyers": 247,
+            "sellers": 256,
+            "unique_traders": 440
+          },
+          "h1": {
+            "buys": 635,
+            "sells": 692,
+            "buyers": 339,
+            "sellers": 380,
+            "unique_traders": 624
+          },
+          "h6": {
+            "buys": 2039,
+            "sells": 1563,
+            "buyers": 900,
+            "sellers": 751,
+            "unique_traders": 1413
+          },
+          "h24": {
+            "buys": 2039,
+            "sells": 1563,
+            "buyers": 900,
+            "sellers": 751,
+            "unique_traders": 1413
+          }
+        },
+        "volume_usd": {
+          "m5": "7399.4866633023",
+          "m15": "51482.4508488252",
+          "m30": "80160.4493792628",
+          "h1": "133523.724525861",
+          "h6": "288720.754187295",
+          "h24": "288720.754187295"
+        },
+        "reserve_in_usd": "85934.8047"
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "meteora",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_GfY2vXuSQ5FiGyvp7xHEDoGz4bbQmMVYsTyEM7f4YBXL",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0018084248697576342544295393867061220200348234112701549936327618",
+        "base_token_price_native_currency": "0.000031725466426961",
+        "quote_token_price_usd": "55.813012036739579532241622603131088865933244762",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.00003172546643",
+        "quote_token_price_base_token": "31520.419165538",
+        "address": "GfY2vXuSQ5FiGyvp7xHEDoGz4bbQmMVYsTyEM7f4YBXL",
+        "name": "SKYNET / SOL",
+        "pool_created_at": "2026-12-14T15:51:59Z",
+        "token_price_usd": "0.0018084248697576342544295393867061220200348234112701549936327618",
+        "fdv_usd": "1808148.25676356",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "-0.5",
+          "m15": "1.4",
+          "m30": "26.11",
+          "h1": "34.44",
+          "h6": "263.25",
+          "h24": "198.41"
+        },
+        "transactions": {
+          "m5": {
+            "buys": 71,
+            "sells": 104,
+            "buyers": 48,
+            "sellers": 56,
+            "unique_traders": 100
+          },
+          "m15": {
+            "buys": 739,
+            "sells": 748,
+            "buyers": 385,
+            "sellers": 336,
+            "unique_traders": 627
+          },
+          "m30": {
+            "buys": 998,
+            "sells": 1141,
+            "buyers": 495,
+            "sellers": 444,
+            "unique_traders": 790
+          },
+          "h1": {
+            "buys": 1796,
+            "sells": 1909,
+            "buyers": 764,
+            "sellers": 740,
+            "unique_traders": 1265
+          },
+          "h6": {
+            "buys": 4996,
+            "sells": 5126,
+            "buyers": 1688,
+            "sellers": 1431,
+            "unique_traders": 2505
+          },
+          "h24": {
+            "buys": 5017,
+            "sells": 5156,
+            "buyers": 1698,
+            "sellers": 1438,
+            "unique_traders": 2519
+          }
+        },
+        "volume_usd": {
+          "m5": "8538.9550131003",
+          "m15": "43518.1071249084",
+          "m30": "54947.4724342386",
+          "h1": "102672.023751597",
+          "h6": "218449.648231815",
+          "h24": "218544.570115752"
+        },
+        "reserve_in_usd": "14205.0417"
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "meteora-dlmm-pro",
+            "type": "dex"
+          }
+        }
+      }
+    }
+  ]
+}

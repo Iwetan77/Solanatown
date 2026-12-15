@@ -1,0 +1,1326 @@
+{
+  "data": [
+    {
+      "id": "robinhood_0x950838482e29eb01581f4d6f9d38ac0d882b7784bd8f8123f3e77d1f318130df",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0493293859168855",
+        "base_token_price_native_currency": "0.0000335409771519293",
+        "quote_token_price_usd": "1.00131288878549",
+        "quote_token_price_native_currency": "0.00068083176184827",
+        "base_token_price_quote_token": "0.04926470684",
+        "quote_token_price_base_token": "20.2985070699",
+        "address": "0x950838482e29eb01581f4d6f9d38ac0d882b7784bd8f8123f3e77d1f318130df",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T09:57:41Z",
+        "fdv_usd": "49329385.92",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "0.045"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "60629847.1977172",
+        "h24_tx_count": 106
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0x761e00f8d8d01f18e84889ee2c119f69a6c575cd",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0x4f2632eaba9a76bcfaad3ca46d22c188d147733a684c840d3fe5bb4b6feec442",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.050146051270795",
+        "base_token_price_native_currency": "0.0000338298935915773",
+        "quote_token_price_usd": "1.00013345103373",
+        "quote_token_price_native_currency": "0.000674717298140546",
+        "base_token_price_quote_token": "0.05013936012",
+        "quote_token_price_base_token": "19.9444108896",
+        "address": "0x4f2632eaba9a76bcfaad3ca46d22c188d147733a684c840d3fe5bb4b6feec442",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T06:08:13Z",
+        "fdv_usd": "50146051.27",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "-0.042"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "59175004.1591169",
+        "h24_tx_count": 56
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0x66adf53d6a82e26b1f05dba00a73e6f00ac4b14c",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0xd005f223624bbb5d62da89e21df1399a181e7bdf25b463b0c7d9afb6a173754b",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0450411988680922",
+        "base_token_price_native_currency": "0.000032472188763431",
+        "quote_token_price_usd": "0.999666424365849",
+        "quote_token_price_native_currency": "0.00072070365905531",
+        "base_token_price_quote_token": "0.04505622853",
+        "quote_token_price_base_token": "22.1944897003",
+        "address": "0xd005f223624bbb5d62da89e21df1399a181e7bdf25b463b0c7d9afb6a173754b",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-15T00:10:25Z",
+        "fdv_usd": "45041198.87",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "-0.047",
+          "m30": "0.082",
+          "h1": "0.156",
+          "h6": "0.156",
+          "h24": "0.156"
+        },
+        "reserve_in_usd": "13518130.9562",
+        "h24_volume_usd": "59161303.671622",
+        "h24_tx_count": 30
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0x92b8de37fced18c466d083f531b6241817c6abb9",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0x2773e84107521e9020f14063e4c6fb5ce6482b055770f64a1010fc71a39e3e5a",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0494390464570924",
+        "base_token_price_native_currency": "0.0000333230296348095",
+        "quote_token_price_usd": "1.0006333726935",
+        "quote_token_price_native_currency": "0.0006744494063166",
+        "base_token_price_quote_token": "0.04940775294",
+        "quote_token_price_base_token": "20.2397385144",
+        "address": "0x2773e84107521e9020f14063e4c6fb5ce6482b055770f64a1010fc71a39e3e5a",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T05:07:34Z",
+        "fdv_usd": "49439046.46",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "0.101"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "58780087.1232426",
+        "h24_tx_count": 37
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0xd804c1f50be803178d52385fb138880510505927",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0x684cc07789d380de1f812e092eafac76b2cf9d2af968ccdc4b63d6c4de65b8d7",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0495250877982918",
+        "base_token_price_native_currency": "0.0000336164425336618",
+        "quote_token_price_usd": "1.00007243655361",
+        "quote_token_price_native_currency": "0.000678825199257151",
+        "base_token_price_quote_token": "0.04952150063",
+        "quote_token_price_base_token": "20.1932491392",
+        "address": "0x684cc07789d380de1f812e092eafac76b2cf9d2af968ccdc4b63d6c4de65b8d7",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T01:54:59Z",
+        "fdv_usd": "49525087.8",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "0.157"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "58515953.5128754",
+        "h24_tx_count": 78
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0xa3c42f535284934e7292e729e6ec3e49c61f6d3b",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0xd851830da63fc86834ffb51af5a3785309464ab873ef5ea083e6d5790d6db9fb",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0467171436932133",
+        "base_token_price_native_currency": "0.0000337761496979433",
+        "quote_token_price_usd": "0.998003913101008",
+        "quote_token_price_native_currency": "0.000721549454936599",
+        "base_token_price_quote_token": "0.04681058168",
+        "quote_token_price_base_token": "21.3626911708",
+        "address": "0xd851830da63fc86834ffb51af5a3785309464ab873ef5ea083e6d5790d6db9fb",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T19:20:04Z",
+        "fdv_usd": "46717143.69",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "-0.006",
+          "h6": "-0.149",
+          "h24": "-0.149"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "58111634.3847479",
+        "h24_tx_count": 75
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0xd8956df3bb1acc5e68fba2a58f0a135993d47e90",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0x05c32fb828dbf621d6e712f073cc877b43215db3a9928c174d3d103174120512",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0496229624460074",
+        "base_token_price_native_currency": "0.0000339629745231351",
+        "quote_token_price_usd": "1.00014681165636",
+        "quote_token_price_native_currency": "0.000684521016266185",
+        "base_token_price_quote_token": "0.04961567829",
+        "quote_token_price_base_token": "20.1549194638",
+        "address": "0x05c32fb828dbf621d6e712f073cc877b43215db3a9928c174d3d103174120512",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T07:56:23Z",
+        "fdv_usd": "49622962.45",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "0.06"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "52323704.218624",
+        "h24_tx_count": 46
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0x660815e2ff18b9964478c432d5b4d522cb4d09ed",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0x6cac5e5587f7c3073b9dde2581a03633c72dc90ff6b4acf0e8dc624c166c1006",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0484874156314521",
+        "base_token_price_native_currency": "0.0000335481077633533",
+        "quote_token_price_usd": "0.998996711419875",
+        "quote_token_price_native_currency": "0.000691198920245397",
+        "base_token_price_quote_token": "0.04853611136",
+        "quote_token_price_base_token": "20.6032162863",
+        "address": "0x6cac5e5587f7c3073b9dde2581a03633c72dc90ff6b4acf0e8dc624c166c1006",
+        "name": "CASHCAT / USDG",
+        "pool_created_at": "2026-12-14T15:21:52Z",
+        "fdv_usd": "48487415.63",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "-0.089",
+          "h24": "-0.315"
+        },
+        "reserve_in_usd": "0.0",
+        "h24_volume_usd": "51957367.5606986",
+        "h24_tx_count": 80
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0xa1e3322458a6e761c72566ccac908f55925051b0",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_CgER8XPTCFdCRQiAfcQsY6qFHBi5kH1AsrzYeoefzXUE",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0000212037794023808855161750602196333764785638346499872724974893997",
+        "base_token_price_native_currency": "0.00000210223503356548",
+        "quote_token_price_usd": "57.692152488552527614631239929376099482437996519",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.000002102235034",
+        "quote_token_price_base_token": "475684.204683792",
+        "address": "CgER8XPTCFdCRQiAfcQsY6qFHBi5kH1AsrzYeoefzXUE",
+        "name": "QOGE / SOL",
+        "pool_created_at": "2026-12-14T03:46:24Z",
+        "fdv_usd": "20408.5764533927",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "-26.286"
+        },
+        "reserve_in_usd": "0.0167",
+        "h24_volume_usd": "2976557.95873092",
+        "h24_tx_count": 99276
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_99zdPc6Erpcmynt5PWryZiZ5zhkkSULYfKRY2ewTpump",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "eth_0xc2eab7d33d3cb97692ecb231a5d0e4a649cb539d",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0000000608588272512256",
+        "base_token_price_native_currency": "0.0000000000439196626594035",
+        "quote_token_price_usd": "1387.26",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.00000000004391966266",
+        "quote_token_price_base_token": "22768845192.5278",
+        "address": "0xc2eab7d33d3cb97692ecb231a5d0e4a649cb539d",
+        "name": "Mog / WETH",
+        "pool_created_at": "2023-07-20T03:06:47Z",
+        "fdv_usd": "21936081.9786213",
+        "market_cap_usd": "23769145.1661038",
+        "price_change_percentage": {
+          "m5": "-0.845",
+          "m15": "-0.632",
+          "m30": "-0.725",
+          "h1": "-2.715",
+          "h6": "-9.759",
+          "h24": "13.555"
+        },
+        "reserve_in_usd": "3076232.917",
+        "h24_volume_usd": "1929894.09008458",
+        "h24_tx_count": 2288
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "eth_0xaaee1a9723aadb7afa2810263653a34ba2c21c7a",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "eth_0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "eth",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap_v2",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_9BgPuSaw7JSbQHsKifKFUgJXCwbmRxiwNothvTvzKF9M",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0118647229031868054878265840689048733507158008",
+        "base_token_price_native_currency": "0.000209988860890242",
+        "quote_token_price_usd": "56.501677530648440958673298789",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.0002099888609",
+        "quote_token_price_base_token": "4762.157362826",
+        "address": "9BgPuSaw7JSbQHsKifKFUgJXCwbmRxiwNothvTvzKF9M",
+        "name": "BCAT / SOL",
+        "pool_created_at": "2026-12-14T12:29:37Z",
+        "fdv_usd": "11864722.7813528",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "-0.142",
+          "h24": "-1.124"
+        },
+        "reserve_in_usd": "11351411.5768",
+        "h24_volume_usd": "1641263.80662147",
+        "h24_tx_count": 145
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_2TQDM3m5HokNAHfw85MwgMVcX76LtCzFLDjXqpbopL8z",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "raydium-clmm",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_GUWFT7bbLphGrcpAPnnEnBbe1uErv9e6LLC2qPx2wZy1",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.064390731051362076859245954879989684644040128",
+        "base_token_price_native_currency": "0.00115427037760149",
+        "quote_token_price_usd": "0.9999864677377925348511117366344053884796136",
+        "quote_token_price_native_currency": "0.0179537963580463",
+        "base_token_price_quote_token": "0.06429115907",
+        "quote_token_price_base_token": "15.5542381633",
+        "address": "GUWFT7bbLphGrcpAPnnEnBbe1uErv9e6LLC2qPx2wZy1",
+        "name": "BIRB / USDC",
+        "pool_created_at": "2026-05-01T00:00:04Z",
+        "fdv_usd": "64305128.2447894",
+        "market_cap_usd": "18326981.52405",
+        "price_change_percentage": {
+          "m5": "0.013",
+          "m15": "0.232",
+          "m30": "-0.177",
+          "h1": "-0.456",
+          "h6": "0.304",
+          "h24": "-0.814"
+        },
+        "reserve_in_usd": "1541399.5346",
+        "h24_volume_usd": "1637714.20968764",
+        "h24_tx_count": 48804
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_G7vQWurMkMMm2dU3iZpXYFTHT9Biio4F4gZCrwFpKNwG",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "raydium-clmm",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0x4f02cc719cf0cae1427114e06b8f48be38a154f7b16cb175e2dec1081a88864b",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0021785748669056",
+        "base_token_price_native_currency": "0.00000149772324329639",
+        "quote_token_price_usd": "1386.55",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.000001497723243",
+        "quote_token_price_base_token": "667680.09675744",
+        "address": "0x4f02cc719cf0cae1427114e06b8f48be38a154f7b16cb175e2dec1081a88864b",
+        "name": "NANA / WETH",
+        "pool_created_at": "2026-12-15T00:42:54Z",
+        "fdv_usd": "2048221.356",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "47.776",
+          "m15": "48.184",
+          "m30": "260.932",
+          "h1": "260.932",
+          "h6": "260.932",
+          "h24": "260.932"
+        },
+        "reserve_in_usd": "116230.0495",
+        "h24_volume_usd": "1592921.58703348",
+        "h24_tx_count": 3295
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0x912611c701d59b9e2b83aebad2622c470caa474a",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x0000000000000000000000000000000000000000",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v4-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_9uyQxRzdGVzpBNxpoLJWrY9Vf9BGy9sowUFypNYPjTA3",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.00000167265475560056664031444548541310072699467570026353798600582456",
+        "base_token_price_native_currency": "0.0000000299020271900608",
+        "quote_token_price_usd": "55.996798694108195780339468809218778109161943816",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.00000002990202719",
+        "quote_token_price_base_token": "33442548.6821974",
+        "address": "9uyQxRzdGVzpBNxpoLJWrY9Vf9BGy9sowUFypNYPjTA3",
+        "name": "GCAT / SOL",
+        "pool_created_at": "2026-12-14T08:02:32Z",
+        "fdv_usd": "1654.1443932117",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "-3.403",
+          "h24": "-93.003"
+        },
+        "reserve_in_usd": "1888.3916",
+        "h24_volume_usd": "1577869.23173562",
+        "h24_tx_count": 31571
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_4F3GzggqKquHDUkVXCqv6L1Mp9RjpyrdK4tsmp9Ypump",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_99w851X9mBvJQ9EVr43rqJhfu1SVyAao2G9PHSQkmViR",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.000101771695685077561375735259934413036736138333825901641075358746",
+        "base_token_price_native_currency": "0.00000180636315566547",
+        "quote_token_price_usd": "56.303935998159630504108138338262096520647486801",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.000001806363156",
+        "quote_token_price_base_token": "553598.53685213",
+        "address": "99w851X9mBvJQ9EVr43rqJhfu1SVyAao2G9PHSQkmViR",
+        "name": "PQC / SOL",
+        "pool_created_at": "2026-12-14T21:42:28Z",
+        "fdv_usd": "101771.6957",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "76.721",
+          "h24": "76.721"
+        },
+        "reserve_in_usd": "0.0056",
+        "h24_volume_usd": "1518110.14840728",
+        "h24_tx_count": 22076
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_GBBESe5JNpE1EFUW9dv1zvqpCJr8YCpnknw7L2B5GXet",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "robinhood_0xbb28952f37eadec7459374413558666b5688a789",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.00000108353657841188",
+        "base_token_price_native_currency": "0.00000000077982424554184",
+        "quote_token_price_usd": "1386.55",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.0000000007798242455",
+        "quote_token_price_base_token": "1282340226.93816",
+        "address": "0xbb28952f37eadec7459374413558666b5688a789",
+        "name": "NANA / WETH",
+        "pool_created_at": "2026-12-14T19:11:09Z",
+        "fdv_usd": "1084402.981",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "-0.341",
+          "m15": "2.289",
+          "m30": "-7.508",
+          "h1": "-20.784",
+          "h6": "25316.309",
+          "h24": "25316.309"
+        },
+        "reserve_in_usd": "99914.6746",
+        "h24_volume_usd": "1510695.15946249",
+        "h24_tx_count": 7553
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "robinhood_0xc4a5be0df0fd20127aa554cccb3999f19f1f66d8",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "robinhood_0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "robinhood",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "uniswap-v2-robinhood",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_37s7buoxFucBkXhBUVAkmQsHbeFWr89prKguytrRnb1B",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.000165618665716957713291320483828121626035135257071608669085775225",
+        "base_token_price_native_currency": "0.00000297342739563085",
+        "quote_token_price_usd": "45622.619391964587720272598541630356201744557854809922514692125",
+        "quote_token_price_native_currency": "817.604643230835",
+        "base_token_price_quote_token": "0.000000003636754537",
+        "quote_token_price_base_token": "274970441.327144",
+        "address": "37s7buoxFucBkXhBUVAkmQsHbeFWr89prKguytrRnb1B",
+        "name": "BDOG / WBTC",
+        "pool_created_at": "2026-12-14T15:19:17Z",
+        "fdv_usd": "165859.1221",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "-4.139",
+          "m15": "-2.341",
+          "m30": "7.085",
+          "h1": "17.576",
+          "h6": "120.102",
+          "h24": "218.02"
+        },
+        "reserve_in_usd": "36824.6729",
+        "h24_volume_usd": "1482116.89335211",
+        "h24_tx_count": 29193
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_Ft6GmRyPbmxEY5hmsGzXdrm4iB2AQXTmEMDoDD7QETCH",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_DMrQLfghg2VTDkZ9Qxbepp4fYrnU6JNBP4jPgJqHHUnT",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.00000125708763229909715973571018330826879453362641633390381893737202",
+        "base_token_price_native_currency": "0.0000000219759456714319",
+        "quote_token_price_usd": "57.204629987580862174072040915120900715662670698",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.00000002197594567",
+        "quote_token_price_base_token": "45504298.8798417",
+        "address": "DMrQLfghg2VTDkZ9Qxbepp4fYrnU6JNBP4jPgJqHHUnT",
+        "name": "Dogeball / SOL",
+        "pool_created_at": "2026-12-14T01:58:12Z",
+        "fdv_usd": "1251.7487155696",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "0",
+          "h6": "0",
+          "h24": "-98.277"
+        },
+        "reserve_in_usd": "1370.0534",
+        "h24_volume_usd": "1305129.83065126",
+        "h24_tx_count": 136186
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_42obczZ5kJpSpyqUGpvvo9f4up6Csvk6pXbQmtXKpump",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_GvVyYhRkiFSeT88KhjaQjRRbPY6mCeVksRViv8FKwp7t",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.00000140328620409940410373084418687471601734887617491233432207497772",
+        "base_token_price_native_currency": "0.0000000247743814691544",
+        "quote_token_price_usd": "55.707870949341415604561696704706736896235162403",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.00000002477438147",
+        "quote_token_price_base_token": "40364277.1564271",
+        "address": "GvVyYhRkiFSeT88KhjaQjRRbPY6mCeVksRViv8FKwp7t",
+        "name": "BCAT / SOL",
+        "pool_created_at": "2026-12-14T03:52:40Z",
+        "fdv_usd": "1363.7398797172",
+        "market_cap_usd": null,
+        "price_change_percentage": {
+          "m5": "0",
+          "m15": "0",
+          "m30": "0",
+          "h1": "18.628",
+          "h6": "-99.344",
+          "h24": "-94.323"
+        },
+        "reserve_in_usd": "1457.6973",
+        "h24_volume_usd": "1258901.18554233",
+        "h24_tx_count": 114900
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_8M8o86wSg5Gsx3VjhmMcBBeWF8cfTKj6b3gD2kDspump",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    },
+    {
+      "id": "solana_A6KHMiFzn9AM7VKBtVP4fZNY9bCo2jP63R9dphaW1vrq",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.0014693574158860053373649249071555789394717239027023179004167368",
+        "base_token_price_native_currency": "0.0000263576105124494",
+        "quote_token_price_usd": "55.80022551058718259086317677936735166973811028",
+        "quote_token_price_native_currency": "1.0",
+        "base_token_price_quote_token": "0.00002635761051",
+        "quote_token_price_base_token": "37939.7062388365",
+        "address": "A6KHMiFzn9AM7VKBtVP4fZNY9bCo2jP63R9dphaW1vrq",
+        "name": "Punch / SOL",
+        "pool_created_at": "2026-02-05T09:01:05Z",
+        "fdv_usd": "1468863.31890779",
+        "market_cap_usd": "1468863.32037736",
+        "price_change_percentage": {
+          "m5": "0.626",
+          "m15": "1.996",
+          "m30": "-0.498",
+          "h1": "-0.606",
+          "h6": "-13.481",
+          "h24": "-37.15"
+        },
+        "reserve_in_usd": "266527.955",
+        "h24_volume_usd": "1240051.24738667",
+        "h24_tx_count": 11469
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+            "type": "token"
+          }
+        },
+        "quote_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        },
+        "network": {
+          "data": {
+            "id": "solana",
+            "type": "network"
+          }
+        },
+        "dex": {
+          "data": {
+            "id": "pumpswap",
+            "type": "dex"
+          }
+        }
+      }
+    }
+  ],
+  "included": [
+    {
+      "id": "robinhood_0x761e00f8d8d01f18e84889ee2c119f69a6c575cd",
+      "type": "token",
+      "attributes": {
+        "address": "0x761e00f8d8d01f18e84889ee2c119f69a6c575cd",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0x66adf53d6a82e26b1f05dba00a73e6f00ac4b14c",
+      "type": "token",
+      "attributes": {
+        "address": "0x66adf53d6a82e26b1f05dba00a73e6f00ac4b14c",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0x92b8de37fced18c466d083f531b6241817c6abb9",
+      "type": "token",
+      "attributes": {
+        "address": "0x92b8de37fced18c466d083f531b6241817c6abb9",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0xd804c1f50be803178d52385fb138880510505927",
+      "type": "token",
+      "attributes": {
+        "address": "0xd804c1f50be803178d52385fb138880510505927",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0xa3c42f535284934e7292e729e6ec3e49c61f6d3b",
+      "type": "token",
+      "attributes": {
+        "address": "0xa3c42f535284934e7292e729e6ec3e49c61f6d3b",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0xd8956df3bb1acc5e68fba2a58f0a135993d47e90",
+      "type": "token",
+      "attributes": {
+        "address": "0xd8956df3bb1acc5e68fba2a58f0a135993d47e90",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0x660815e2ff18b9964478c432d5b4d522cb4d09ed",
+      "type": "token",
+      "attributes": {
+        "address": "0x660815e2ff18b9964478c432d5b4d522cb4d09ed",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0xa1e3322458a6e761c72566ccac908f55925051b0",
+      "type": "token",
+      "attributes": {
+        "address": "0xa1e3322458a6e761c72566ccac908f55925051b0",
+        "name": "Cash Cat",
+        "symbol": "CASHCAT",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_99zdPc6Erpcmynt5PWryZiZ5zhkkSULYfKRY2ewTpump",
+      "type": "token",
+      "attributes": {
+        "address": "99zdPc6Erpcmynt5PWryZiZ5zhkkSULYfKRY2ewTpump",
+        "name": "Quantum Doge",
+        "symbol": "QOGE",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/k0bvi0dvlm3klv72gqe5b4gg5jtp",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "eth_0xaaee1a9723aadb7afa2810263653a34ba2c21c7a",
+      "type": "token",
+      "attributes": {
+        "address": "0xaaee1a9723aadb7afa2810263653a34ba2c21c7a",
+        "name": "Mog Coin",
+        "symbol": "Mog",
+        "decimals": 18,
+        "image_url": "https://coin-images.coingecko.com/coins/images/31059/large/MOG_LOGO_200x200.png?1696529893",
+        "coingecko_coin_id": "mog-coin"
+      }
+    },
+    {
+      "id": "solana_2TQDM3m5HokNAHfw85MwgMVcX76LtCzFLDjXqpbopL8z",
+      "type": "token",
+      "attributes": {
+        "address": "2TQDM3m5HokNAHfw85MwgMVcX76LtCzFLDjXqpbopL8z",
+        "name": "Bitcoin Cat",
+        "symbol": "BCAT",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/lngcfg3kz0ewakdrubhuopim6qz5",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_G7vQWurMkMMm2dU3iZpXYFTHT9Biio4F4gZCrwFpKNwG",
+      "type": "token",
+      "attributes": {
+        "address": "G7vQWurMkMMm2dU3iZpXYFTHT9Biio4F4gZCrwFpKNwG",
+        "name": "Moonbirds",
+        "symbol": "BIRB",
+        "decimals": 6,
+        "image_url": "https://coin-images.coingecko.com/coins/images/69732/large/birb-logo.jpg?1759413928",
+        "coingecko_coin_id": "moonbirds"
+      }
+    },
+    {
+      "id": "robinhood_0x912611c701d59b9e2b83aebad2622c470caa474a",
+      "type": "token",
+      "attributes": {
+        "address": "0x912611c701d59b9e2b83aebad2622c470caa474a",
+        "name": "Banana Cat",
+        "symbol": "NANA",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_4F3GzggqKquHDUkVXCqv6L1Mp9RjpyrdK4tsmp9Ypump",
+      "type": "token",
+      "attributes": {
+        "address": "4F3GzggqKquHDUkVXCqv6L1Mp9RjpyrdK4tsmp9Ypump",
+        "name": "Google Cat",
+        "symbol": "GCAT",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/3z42mkla8av4bqhp8ym99vd2majp",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_GBBESe5JNpE1EFUW9dv1zvqpCJr8YCpnknw7L2B5GXet",
+      "type": "token",
+      "attributes": {
+        "address": "GBBESe5JNpE1EFUW9dv1zvqpCJr8YCpnknw7L2B5GXet",
+        "name": "Post-Quantum Cat",
+        "symbol": "PQC",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/cm91x3inf9in9gadebynjrqxz915",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "robinhood_0xc4a5be0df0fd20127aa554cccb3999f19f1f66d8",
+      "type": "token",
+      "attributes": {
+        "address": "0xc4a5be0df0fd20127aa554cccb3999f19f1f66d8",
+        "name": "Banana Cat",
+        "symbol": "NANA",
+        "decimals": 18,
+        "image_url": null,
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_Ft6GmRyPbmxEY5hmsGzXdrm4iB2AQXTmEMDoDD7QETCH",
+      "type": "token",
+      "attributes": {
+        "address": "Ft6GmRyPbmxEY5hmsGzXdrm4iB2AQXTmEMDoDD7QETCH",
+        "name": "ANONYMOUS DOG",
+        "symbol": "BDOG",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/cjiq58xlpvotydpggid99xdei7or",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_42obczZ5kJpSpyqUGpvvo9f4up6Csvk6pXbQmtXKpump",
+      "type": "token",
+      "attributes": {
+        "address": "42obczZ5kJpSpyqUGpvvo9f4up6Csvk6pXbQmtXKpump",
+        "name": "Dogeball",
+        "symbol": "Dogeball",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/cx6i6zngyubvek1wukluf27cpqeu",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_8M8o86wSg5Gsx3VjhmMcBBeWF8cfTKj6b3gD2kDspump",
+      "type": "token",
+      "attributes": {
+        "address": "8M8o86wSg5Gsx3VjhmMcBBeWF8cfTKj6b3gD2kDspump",
+        "name": "Bitcoin Cat",
+        "symbol": "BCAT",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/uhorpacxzvpkh655vy9ij9tu73l5",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+      "type": "token",
+      "attributes": {
+        "address": "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump",
+        "name": "パンチ",
+        "symbol": "Punch",
+        "decimals": 6,
+        "image_url": "https://coin-images.coingecko.com/coins/images/102171922/large/resized-custom_%281%29.jpg?1770780738",
+        "coingecko_coin_id": "punch-2"
+      }
+    }
+  ]
+}

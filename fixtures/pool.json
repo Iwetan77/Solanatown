@@ -1,0 +1,160 @@
+{
+  "data": {
+    "id": "solana_FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9",
+    "type": "pool",
+    "attributes": {
+      "base_token_price_usd": "0.0017906792654055113057861856082628324219085110696895347373287106",
+      "base_token_price_native_currency": "0.0000319039411636911",
+      "quote_token_price_usd": "916.22144511219429232655930616978542653932211145579727723114",
+      "quote_token_price_native_currency": "16.415939686215",
+      "base_token_price_quote_token": "0.000001943473342",
+      "quote_token_price_base_token": "514542.689318192",
+      "address": "FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9",
+      "name": "SKYNET / ANTHRP",
+      "pool_name": "SKYNET / ANTHRP",
+      "pool_fee_percentage": null,
+      "pool_created_at": "2026-09-09T15:28:39Z",
+      "fdv_usd": "1790405.36609763",
+      "market_cap_usd": null,
+      "price_change_percentage": {
+        "m5": "0.034",
+        "m15": "2.688",
+        "m30": "24.026",
+        "h1": "32.087",
+        "h6": "273.603",
+        "h24": "544.952"
+      },
+      "transactions": {
+        "m5": {
+          "buys": 20,
+          "sells": 29,
+          "buyers": 13,
+          "sellers": 22,
+          "unique_traders": 32
+        },
+        "m15": {
+          "buys": 266,
+          "sells": 303,
+          "buyers": 121,
+          "sellers": 196,
+          "unique_traders": 287
+        },
+        "m30": {
+          "buys": 435,
+          "sells": 381,
+          "buyers": 188,
+          "sellers": 236,
+          "unique_traders": 371
+        },
+        "h1": {
+          "buys": 824,
+          "sells": 647,
+          "buyers": 339,
+          "sellers": 352,
+          "unique_traders": 593
+        },
+        "h6": {
+          "buys": 4601,
+          "sells": 3220,
+          "buyers": 1434,
+          "sellers": 1086,
+          "unique_traders": 1997
+        },
+        "h24": {
+          "buys": 6939,
+          "sells": 4964,
+          "buyers": 2128,
+          "sellers": 1515,
+          "unique_traders": 2715
+        }
+      },
+      "volume_usd": {
+        "m5": "4749.5315614247",
+        "m15": "58724.8147829416",
+        "m30": "75290.9932971132",
+        "h1": "137342.466332858",
+        "h6": "545219.803056567",
+        "h24": "855230.738916975"
+      },
+      "net_buy_volume_usd": {
+        "m5": "-190.2307927199",
+        "m15": "3305.3434540351",
+        "m30": "9480.3820113325",
+        "h1": "11662.3952328086",
+        "h6": "41642.390444057",
+        "h24": "53904.168010767"
+      },
+      "buy_volume_usd": {
+        "m5": "2279.6503843524",
+        "m15": "31015.0791184883",
+        "m30": "42385.6876542228",
+        "h1": "74502.4307828334",
+        "h6": "293431.096750312",
+        "h24": "454567.453463871"
+      },
+      "sell_volume_usd": {
+        "m5": "2469.8811770723",
+        "m15": "27709.7356644532",
+        "m30": "32905.3056428903",
+        "h1": "62840.0355500248",
+        "h6": "251788.706306255",
+        "h24": "400663.285453104"
+      },
+      "reserve_in_usd": "138900.0608",
+      "locked_liquidity_percentage": "100.0"
+    },
+    "relationships": {
+      "base_token": {
+        "data": {
+          "id": "solana_2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+          "type": "token"
+        }
+      },
+      "quote_token": {
+        "data": {
+          "id": "solana_Pren1FvFX6J3E4kXhJuCiAD5aDmGEb7qJRncwA8Lkhw",
+          "type": "token"
+        }
+      },
+      "dex": {
+        "data": {
+          "id": "raydium",
+          "type": "dex"
+        }
+      }
+    }
+  },
+  "included": [
+    {
+      "id": "solana_2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+      "type": "token",
+      "attributes": {
+        "address": "2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC",
+        "name": "Skynet",
+        "symbol": "SKYNET",
+        "decimals": 6,
+        "image_url": "https://assets.geckoterminal.com/c0b9v4orkkxk9qwoc628cgk4b8cj",
+        "coingecko_coin_id": null
+      }
+    },
+    {
+      "id": "solana_Pren1FvFX6J3E4kXhJuCiAD5aDmGEb7qJRncwA8Lkhw",
+      "type": "token",
+      "attributes": {
+        "address": "Pren1FvFX6J3E4kXhJuCiAD5aDmGEb7qJRncwA8Lkhw",
+        "name": "Anthropic PreStocks",
+        "symbol": "ANTHRP",
+        "decimals": 9,
+        "image_url": "https://coin-images.coingecko.com/coins/images/69479/large/anthropic.png?1758715980",
+        "coingecko_coin_id": "anthropic-prestocks-2"
+      }
+    },
+    {
+      "id": "raydium",
+      "type": "dex",
+      "attributes": {
+        "name": "Raydium"
+      }
+    }
+  ]
+}
