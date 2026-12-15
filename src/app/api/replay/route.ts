@@ -15,5 +15,5 @@ export async function GET(){
     const result=await cg().get(url,Ohlcv,3600000).catch(()=>null);
     return {id,symbol,candles:result?.data.attributes.ohlcv_list.filter(c=>c[0]>=end-HOURS*HOUR&&c[0]<end)??[]};
   }));
-  return Response.json({end,sampledAt:snap.generatedAt,series});
+  return Response.json({end,sampledAt:snap.generatedAt,series},{headers:{"cache-control":"public, max-age=0, s-maxage=900, stale-while-revalidate=3600"}});
 }

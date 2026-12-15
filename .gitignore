@@ -12,3 +12,4 @@ next-env.d.ts
 *.sqlite-*
 data/
 .DS_Store
+.vercel/

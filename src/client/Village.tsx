@@ -25,6 +25,7 @@ export default function Village() {
   const sceneRef = useRef<VillageScene | null>(null);
   const prevShares = useRef<Map<string, number> | null>(null);
   const [{ snap, layout }, setData] = useState<{ snap: VillageSnapshot | null; layout: Layout | null }>({ snap: null, layout: null });
+  const lastSnapshot = useRef<string | null>(null);
   const spots = useRef<PreviousSpots | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [hover, setHover] = useState<Hover>({ b: null, v: null, x: 0, y: 0 });
@@ -43,10 +44,13 @@ export default function Village() {
         if (!r.ok) throw new Error(`village API returned ${r.status}`);
         const s = (await r.json()) as VillageSnapshot;
         if (!alive) return;
+        if (!s.tokens.length) throw new Error("No pool observations available");
+        if (lastSnapshot.current === s.generatedAt) { setError(null); return; }
         // Houses keep their spots across refreshes; only new or displaced ones move.
         const m = buildModel(s.tokens);
         const l = computeLayout(m.buildings, m.districts, 7, spots.current);
         spots.current = new Map(l.buildings.map((p) => [p.id, { x: p.x, z: p.z, district: p.district, slot: p.slot }]));
+        lastSnapshot.current = s.generatedAt;
         setData({ snap: s, layout: l });
         setError(null);
       } catch (e) {
@@ -110,16 +114,6 @@ export default function Village() {
         return { building: f.building, crowd: f.crowd.size, pulled: pulled.map((v) => `${v.state}:${Math.round(Math.hypot(v.mover.pos.x - f.at.x, v.mover.pos.z - f.at.z))}:${v.mover.maxSpeed.toFixed(1)}`) };
       },
       stress: (n: number) => s.stress(n),
-      padBuildings: (n: number) => {
-        const extra = Array.from({ length: Math.max(0, n - snap.tokens.length) }, (_, i) => {
-          const t = snap.tokens[i % snap.tokens.length]!;
-          return { ...t, address: `PerfTest${String(i).padStart(4, "0")}${t.address.slice(12)}`, symbol: `TEST${i}` };
-        });
-        if (!extra.length) return model.buildings.length;
-        const m = buildModel([...snap.tokens, ...extra]);
-        s.setVillage(m.buildings, m.districts, computeLayout(m.buildings, m.districts), snap.trades);
-        return m.buildings.length;
-      },
       you: () => s.tourTargets.length,
       tour: () => ({targets:s.tourTargets,route:s.sim.get("__you__")?.route??[],wallet:s.sim.get("__you__")?.wallet??null}),
       door: (id:string)=>s.doorOf(s.pick(id)!),
@@ -164,7 +158,7 @@ export default function Village() {
         onToken={(id) => select(id)} onWallet={findWallet} />}
       {snap && <>
         <div className="statusline num">
-          Snapshot {new Date(snap.generatedAt).toLocaleTimeString()} · Tracking since {snap.tracking.since ? new Date(snap.tracking.since).toLocaleString() : "unknown"} · {snap.tracking.tokens} tokens
+          Snapshot {new Date(snap.generatedAt).toLocaleString()} · Tracking since {snap.tracking.since ? new Date(snap.tracking.since).toLocaleString() : "unknown"} · {snap.tracking.tokens} tokens
         </div>
         <nav className="topnav">
           <button onClick={()=>{select(null); scene?.overview();}}>Village</button>

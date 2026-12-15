@@ -34,7 +34,7 @@ export type TokenSnap = {
   ageHours: number | null;
   sources: string[];
   info: TokenInfoLite | null;
-  /** From our own SQLite recorder; null until we have recorded this token. */
+  /** From our own recorder; null until we have recorded this token. */
   history: { firstSeenAt: string; firstSeenLiq: number | null; peakLiq: number | null } | null;
 };
 

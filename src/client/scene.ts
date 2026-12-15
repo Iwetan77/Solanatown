@@ -9,7 +9,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Building, District } from "@/sim/model";
 import { DOWNTOWN, GHOST_TOWN, money } from "@/sim/model";
 import type { Layout, PlacedBuilding } from "@/sim/layout";
-import { RING_RADII, WORLD } from "@/sim/layout";
+import { GHOST_RECT, WORLD } from "@/sim/layout";
+import { streetTrip } from "@/sim/streets";
 import { landscape } from "./landscape";
 import { hashString } from "@/sim/rng";
 import { sizeForUsd, VillageSim, type V2 } from "@/sim/agents";
@@ -38,9 +39,9 @@ const DT = 1 / 60;
 /** Walkers are drawn larger than their trade-size bucket alone so they read at overview zoom. */
 const WALKER_SCALE = 1.5;
 /** Walkers within this distance of a selected house walk over to it. */
-const FOCUS_RADIUS = 12;
+const FOCUS_RADIUS = 6;
 /** ...plus this many of the nearest walkers wherever they are, so a remote house still draws a crowd. */
-const FOCUS_CROWD = 30;
+const FOCUS_CROWD = 22;
 /** most recent traders of one house that walk at once */
 const WALKERS_PER_HOUSE = 12;
 
@@ -443,16 +444,24 @@ export class VillageScene {
 
     this.lastTrades=trades;
     this.lots=layout;
+    this.updateObstacles();
     this.spawnVillagers(trades,layout);
     if (this.selected) {
       const selected=this.byId.get(this.selected);
       if(!selected) this.select(null);
       else {
         this.selectionRing.position.set(selected.placed.x,.08,selected.placed.z);
-        this.sim.setFocus(this.selected,this.doorOf(selected),FOCUS_RADIUS,FOCUS_CROWD);
+        this.sim.setFocus(this.selected,this.doorOf(selected),FOCUS_RADIUS,FOCUS_CROWD,selected.placed.facing);
         this.events.onSelect(selected);
       }
     }
+  }
+
+  private updateObstacles() {
+    if (!this.lots) return;
+    const blocks: Array<V2 & { footprint:number }> = [...this.lots.buildings, {x:0,z:0,footprint:1.65}];
+    if (this.youHouse) blocks.push({x:this.youHouse.position.x,z:this.youHouse.position.z,footprint:1});
+    this.sim.setObstacles(blocks);
   }
 
   /** one villager per wallet, from that wallet's most recent real trade on a visible building */
@@ -480,26 +489,18 @@ export class VillageScene {
     for (const v of [...this.sim.villagers]) if (v.kind !== "you" && (!keep.has(v.id) || !this.byId.has(v.building))) this.sim.remove(v.id);
     for (const [wallet, { t, building }] of want) {
       const pick = this.byId.get(building)!;
-      const home = this.doorOf(pick);
-      const ang = Math.atan2(pick.placed.z, pick.placed.x) + (this.sim.random() - 0.5) * 0.3;
-      const exitR = pick.building.ring === "ghost" ? 0 : RING_RADII.frontier + 4;
-      const exit: V2 = exitR ? { x: Math.cos(ang) * exitR, z: Math.sin(ang) * exitR } : { x: pick.placed.x + 12, z: pick.placed.z };
+      const {home, exit, road, start} = streetTrip(pick.placed,layout,wallet,t.kind);
       const existing = this.sim.get(wallet);
-      const road = t.kind==="sell" && pick.building.ring!=="ghost"
-        ? layout.roads.filter(r=>r.kind==="avenue").map(r=>r.path.map(([x,z])=>({x,z}))).sort((a,b)=>distance(a.at(-1)!,exit)-distance(b.at(-1)!,exit))[0]
-        : undefined;
       if (existing && existing.building === building && existing.kind === t.kind && existing.tradeAt===t.ts) {
         Object.assign(existing,{home,exit,road});
         continue;
       }
-      this.sim.upsert({ id: wallet, wallet, kind: t.kind, tradeAt:t.ts, road, usd: t.usd, size: sizeForUsd(t.usd), pnlPositive: null, building, home, exit });
+      this.sim.upsert({ id: wallet, wallet, kind: t.kind, tradeAt:t.ts, road, start, usd: t.usd, size: sizeForUsd(t.usd), pnlPositive: null, building, home, exit });
     }
   }
 
   doorOf(p: Pick): V2 {
-    const rot = p.placed.facing;
-    const face = p.placed.footprint * 1.05 + 0.7;
-    return { x: p.placed.x + Math.sin(rot) * face, z: p.placed.z + Math.cos(rot) * face };
+    return {x:p.placed.front[0],z:p.placed.front[1]};
   }
 
   /** your house (wallet connect): a small golden house at a fixed lot near downtown + your villager touring your holdings */
@@ -519,6 +520,7 @@ export class VillageScene {
     this.sim.remove("__you__");
     this.tourTargets=[];
     if(!wallet){
+      this.updateObstacles();
       if(you&&this.lots)this.spawnVillagers(this.lastTrades,this.lots);
       return [];
     }
@@ -542,6 +544,7 @@ export class VillageScene {
     const targets = [...new Set(holdings.filter((h)=>this.byId.has(h)))];
     this.tourTargets=targets;
     const route = targets.map((h) => this.doorOf(this.byId.get(h)!));
+    this.updateObstacles();
     this.sim.upsert({ id: "__you__", wallet, kind: "you", usd: null, size: 1.4, pnlPositive, building: targets[0] ?? "", home: { x: 1.5, z: 1.5 }, exit: { x: 0, z: 0 }, start, route: route.length ? route : [{ x: 1.5, z: 1.5 }] });
     return targets;
   }
@@ -566,9 +569,11 @@ export class VillageScene {
     this.selectionRing.visible = true;
     this.selectionRing.position.set(p.placed.x, 0.08, p.placed.z);
     this.selectionRing.scale.setScalar(p.placed.footprint * 1.9);
-    this.sim.setFocus(id, this.doorOf(p), FOCUS_RADIUS, FOCUS_CROWD);
+    this.sim.setFocus(id, this.doorOf(p), FOCUS_RADIUS, FOCUS_CROWD, p.placed.facing);
     const to = new THREE.Vector3(p.placed.x, p.building.height * 0.4, p.placed.z);
-    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+    // Show the front door and the street even when the overview faces the rear wall.
+    const yaw = p.placed.facing + .48;
+    const dir = new THREE.Vector3(Math.sin(yaw), .88, Math.cos(yaw)).normalize();
     const dist = Math.min(44, Math.max(30, this.camera.position.distanceTo(this.controls.target) * 0.75));
     const right=new THREE.Vector3(dir.z,0,-dir.x).normalize();
     if (this.host.clientWidth > 760) to.addScaledVector(right,dist*120/this.host.clientHeight);
@@ -694,8 +699,9 @@ export class VillageScene {
     }
     // keep the target inside the map
     const tg = this.controls.target;
-    const tr = Math.hypot(tg.x - 12, tg.z);
-    if (tr > 75) { tg.x = 12 + ((tg.x - 12) / tr) * 75; tg.z = (tg.z / tr) * 75; }
+    const extent = Math.max(48*WORLD, (this.lots?.ghostTown?.z1 ?? 0)+8);
+    tg.x=THREE.MathUtils.clamp(tg.x,-48*WORLD,GHOST_RECT.x1+10);
+    tg.z=THREE.MathUtils.clamp(tg.z,-extent,extent);
     this.controls.update();
     if (this.selectionRing.visible) (this.selectionRing.material as THREE.MeshBasicMaterial).opacity = 0.65 + 0.3 * Math.sin(this.t * 3);
 
@@ -713,7 +719,7 @@ export class VillageScene {
     this.renderer.setRenderTarget(null);
     this.labelsDirty=false;
     this.labels.render(this.scene, this.camera);
-    const boxes:DOMRect[]=[];
+    const boxes=Array.from(this.labels.domElement.querySelectorAll<HTMLElement>(".heat-icon"), el=>el.getBoundingClientRect());
     for(const el of this.labels.domElement.querySelectorAll<HTMLElement>(".district-label")){
       const box=el.getBoundingClientRect();
       const hide=!!this.selected || boxes.some(r=>box.left<r.right+5&&box.right>r.left-5&&box.top<r.bottom+4&&box.bottom>r.top-4);
@@ -895,7 +901,7 @@ export class VillageScene {
   }
 }
 
-function distance(a:V2,b:V2) {return Math.hypot(a.x-b.x,a.z-b.z);}
+
 
 function shapeOf(b: Building): number {
   return b.district === DOWNTOWN ? 1 : hashString(b.district) % SHAPES;

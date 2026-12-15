@@ -200,12 +200,53 @@ export class VillageSim {
   private spare: Villager[] = [];
   private byId = new Map<string, Villager>();
   private grid: Grid;
+  private blocks = new Map<number, Array<V2 & {radius: number}>>();
+
+  /** Rebuild only when plots move. Each obstacle occupies every cell it intersects. */
+  setObstacles(lots: ReadonlyArray<V2 & {footprint: number}>) {
+    this.blocks.clear();
+    for (const {x,z,footprint} of lots) {
+      const radius = footprint + .38;
+      const obstacle = { x,z,radius };
+      for (let i=Math.floor((x-radius)/4); i<=Math.floor((x+radius)/4); i++) {
+        for (let j=Math.floor((z-radius)/4); j<=Math.floor((z+radius)/4); j++) {
+          const key = i*1024+j;
+          const cell = this.blocks.get(key);
+          if (cell) cell.push(obstacle);
+          else this.blocks.set(key,[obstacle]);
+        }
+      }
+    }
+    for (const {mover} of this.villagers) this.clearWalls(mover);
+  }
+
+  /** Remove penetration and turn inward motion along the facade, even on a head-on approach. */
+  private clearWalls(m: Mover) {
+    const cell = this.blocks.get(Math.floor(m.pos.x/4)*1024 + Math.floor(m.pos.z/4));
+    if (!cell) return;
+    for (const b of cell) {
+      const dx=m.pos.x-b.x, dz=m.pos.z-b.z;
+      const d2=dx*dx+dz*dz;
+      if (d2>=b.radius*b.radius) continue;
+      const d=Math.sqrt(d2);
+      const nx=d ? dx/d : 1, nz=d ? dz/d : 0;
+      m.pos.x=b.x+nx*b.radius;
+      m.pos.z=b.z+nz*b.radius;
+      const into=m.vel.x*nx+m.vel.z*nz;
+      if (into>=0) continue;
+      const along=m.vel.z*nx-m.vel.x*nz;
+      const speed=Math.min(m.maxSpeed, Math.abs(along)-into*.85)*(along<0?-1:1);
+      m.vel.x=-nz*speed;
+      m.vel.z=nx*speed;
+    }
+  }
   private noise: (x: number, y: number) => number;
   private rand: () => number;
   readonly max: number;
   readonly sep: number;
   t = 0;
-  focus: { building: string; at: V2; radius: number; crowd: Set<string> } | null = null;
+  private gathering = new Map<string, V2>();
+  focus: { building: string; at: V2; radius: number; crowd: Set<string>; facing?: number } | null = null;
 
   constructor(opts: SimOptions = {}) {
     this.rand = mulberry32(opts.seed ?? 1);
@@ -234,6 +275,7 @@ export class VillageSim {
     const mover = recycled?.mover ?? new Mover(0,0);
     mover.pos = v(start.x,start.z);
     mover.vel = v();
+    this.clearWalls(mover);
     mover.acc = v();
     mover.maxSpeed = spec.kind === "you" ? 4 : 2.2 + this.rand() * 1.2;
     mover.maxForce = 5;
@@ -256,12 +298,29 @@ export class VillageSim {
    * Draw a crowd to a building, e.g. when it is selected: walkers within `radius`, every walker whose
    * last trade was on this building, and the `crowd` nearest walkers wherever they are.
    */
-  setFocus(building: string | null, at?: V2, radius = 30, crowd = 0): void {
+  setFocus(building: string | null, at?: V2, radius = 30, crowd = 0, facing?: number): void {
+    this.gathering.clear();
     if (!building || !at) { this.focus = null; return; }
     const nearest = this.villagers.filter((v) => v.kind !== "you")
       .map((v) => ({ id: v.id, d: hyp(v.mover.pos.x - at.x, v.mover.pos.z - at.z) }))
       .sort((a, b) => a.d - b.d).slice(0, crowd).map((x) => x.id);
-    this.focus = { building, at, radius, crowd: new Set(nearest) };
+    this.focus = { building, at, radius, crowd: new Set(nearest), facing };
+  }
+
+  /** Leave the doorway open. Form staggered rows along the street, starting near the door. */
+  private gatheringPoint(id: string, at: V2, facing?: number): V2 {
+    if (facing === undefined) return at;
+    const spot = this.gathering.get(id);
+    if (spot) return spot;
+    const i = this.gathering.size;
+    const pair = Math.floor(i / 2);
+    const row = pair % 2;
+    const along = (i%2 ? 1 : -1) * (.72 + row*.54 + Math.floor(pair/2)*1.28);
+    const across = .32 + row*1.32;
+    const dx = Math.sin(facing), dz = Math.cos(facing);
+    const target = { x: at.x + across*dx + along*dz, z: at.z + across*dz - along*dx };
+    this.gathering.set(id,target);
+    return target;
   }
 
   /** walkers answering a focus call this step: bystanders step aside for them */
@@ -284,7 +343,7 @@ export class VillageSim {
         if(vl.state!=="converge") m.maxSpeed *= CALL_SPEEDUP;
         vl.state = "converge";
         this.calling.add(m);
-        m.applyForce(scale(arrive(m, f.at, 5), 2));
+        m.applyForce(scale(arrive(m, this.gatheringPoint(vl.id, f.at, f.facing), 5), 2));
         m.applyForce(scale(cohere(m, near, 3), 0.3));
       } else {
         if (vl.state === "converge") { m.maxSpeed /= CALL_SPEEDUP; vl.state = vl.kind==="sell"?"flee":"arrive"; }
@@ -293,11 +352,14 @@ export class VillageSim {
           m.applyForce(arrive(m, tgt, 3));
           if (hyp(m.pos.x - tgt.x, m.pos.z - tgt.z) < 0.8 && vl.route.length > 1) vl.route.push(vl.route.shift()!);
         } else if (vl.state === "arrive") {
-          m.applyForce(arrive(m, vl.home, 4));
+          if (vl.road && hyp(m.pos.x-vl.home.x,m.pos.z-vl.home.z)>3)
+            m.applyForce(followPath(m,vl.road,.35));
+          else m.applyForce(arrive(m, vl.home, 4));
           if (hyp(m.pos.x - vl.home.x, m.pos.z - vl.home.z) < 1.2 && m.speed() < 0.4) vl.state = "wander";
         } else if (vl.state === "flee") {
-          if (vl.road) m.applyForce(scale(followPath(m,vl.road,1),.42));
-          m.applyForce(seek(m, vl.exit));
+          if (vl.road && hyp(m.pos.x-vl.exit.x,m.pos.z-vl.exit.z)>3)
+            m.applyForce(followPath(m,vl.road,.35));
+          else m.applyForce(seek(m, vl.exit));
           m.applyForce(scale(flee(m, vl.home, 4), 0.8));
           if (hyp(m.pos.x - vl.exit.x, m.pos.z - vl.exit.z) < 1.5) vl.state = "wander";
         } else {
@@ -311,6 +373,7 @@ export class VillageSim {
       m.update(dt);
     }
     this.resolveOverlap();
+    if (this.blocks.size) for (const {mover} of this.villagers) this.clearWalls(mover);
   }
 
   /** positional constraint after steering: guarantees bodies never interpenetrate */
@@ -339,9 +402,9 @@ export class VillageSim {
         if(d2>=minD*minD) continue;
         moved=true;
         let d=Math.sqrt(d2);
-        if (d < 1e-6) { const ang = (hashNum(vl.id) % 628) / 100; dx = Math.cos(ang); dz = Math.sin(ang); d = 1; }
+        if (d < 1e-6) { const ang = (hashNum(vl.id) % 628) / 100; dx = Math.cos(ang); dz = Math.sin(ang); d = 0; }
         const push = (minD - Math.min(d, minD)) / 2 + 1e-4;
-        const nx = dx / d, nz = dz / d;
+        const nx = dx / (d || 1), nz = dz / (d || 1);
         // a walker answering a call isn't shoved back by bystanders; the bystander takes the whole push
         const ca = this.calling.has(a), cb = this.calling.has(b);
         const wa = ca === cb ? 1 : ca ? 0 : 2, wb = 2 - wa;

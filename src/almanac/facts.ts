@@ -37,7 +37,7 @@ export function facts(snapshot:VillageSnapshot,previous:Observation|null,members
     heatN:heat.length,top:top?{symbol:top.symbol,address:top.id,ratio:top.heatRatio!}:null,
     tailN:rows.reduce((n,d)=>n+d.n,0),rows,thinN:thin.length,
     thinVolume:thin.length?thin.reduce((a,b)=>a+b.metrics.volumeH24!,0):null,
-    tracking:snapshot.tracking.since,enrolled:members.length,
+    tracking:members.length ? new Date(members.reduce((first,m)=>Math.min(first,m.seenAt), Infinity)).toISOString() : snapshot.tracking.since,enrolled:members.length,
     survival:MARKS.flatMap(({id})=>{
       const due=survivalRows.filter(r=>r.mark===id);
       return due.length?due:[{mark:id,launchpad:"all",n:0,alive:0,rate:null}];

@@ -12,17 +12,17 @@ import { rngFor } from "./rng";
 
 export type Vec2 = [number, number];
 /** World scale: every ring, Ghost Town and the scenery around them are sized in base units × WORLD. */
-export const WORLD = 1.45;
+export const WORLD = 1.65;
 export const RING_RADII = { plaza: 3 * WORLD, center: 13 * WORLD, middle: 32 * WORLD, frontier: 47 * WORLD } as const;
 export const GHOST_RECT = { x0: 55 * WORLD, x1: 77 * WORLD, z0: -12 * WORLD, z1: 12 * WORLD } as const;
 
 /** Street geometry, world units. A house's front sits FRONT from the street's centre line. */
-export const STREET = { half: 0.8, yard: 0.7, pitch: 4.2, ghostPitch: 3.4, avenueHalf: 0.95 } as const;
+export const STREET = { half: 1.05, yard: 0.7, pitch: 4.7, ghostPitch: 3.7, avenueHalf: 1.1 } as const;
 const FRONT = STREET.half + STREET.yard;
 /** Largest house radius a plot holds; plots are sized for it, so neighbours never touch. */
 export const MAX_FOOTPRINT = 1.5;
 const MIN_ANGLE = (2 * Math.PI) * 0.045;
-const DOWNTOWN_STREET = 10;
+const DOWNTOWN_STREET = 10.65;
 const SPOKES = 5;
 
 /** Ring streets: the first is Downtown's edge, one lies on the middle/frontier boundary. */
@@ -53,10 +53,10 @@ export type Layout = {
   roads: Road[];
   /** empty plots planted as gardens (scenery, not data) */
   gardens: Garden[];
-  ghostTown: typeof GHOST_RECT | null;
+  ghostTown: { x0: number; x1: number; z0: number; z1: number } | null;
 };
 
-type Row = { key: string; street: number; side: 1 | -1; r: number; band: Band; rank: number; n: number };
+type Row = { key: string; street: number; side: 1 | -1; r: number; band: Band; n: number };
 type Slot = { key: string; row: Row; a: number };
 
 function districtOrder(d: District): string {
@@ -77,21 +77,20 @@ export function pointInPolygon(p: Vec2, poly: Vec2[]): boolean {
 
 function rows(): Row[] {
   const out: Row[] = [];
-  const add = (street: number, side: 1 | -1, band: Band, rank: number) => {
+  const add = (street: number, side: 1 | -1, band: Band) => {
     const r = street + side * (FRONT + MAX_FOOTPRINT * 0.8);
-    out.push({ key: `${street.toFixed(2)}${side > 0 ? "o" : "i"}`, street, side, r, band, rank, n: Math.floor((2 * Math.PI * r) / STREET.pitch) });
+    out.push({ key: `${street.toFixed(2)}${side > 0 ? "o" : "i"}`, street, side, r, band, n: Math.floor((2 * Math.PI * r) / STREET.pitch) });
   };
-  add(DOWNTOWN_STREET, -1, "downtown", 0);
-  add(DOWNTOWN_STREET, 1, "downtown", 1);
-  add(RING_STREETS[0]!, -1, "downtown", 2);
-  const ranks = { middle: 0, frontier: 0 };
+  add(DOWNTOWN_STREET, -1, "downtown");
+  add(DOWNTOWN_STREET, 1, "downtown");
+  add(RING_STREETS[0]!, -1, "downtown");
   RING_STREETS.forEach((s, i) => {
     for (const side of [-1, 1] as const) {
       if (i === 0 && side < 0) continue;
       if (side > 0 && s + FRONT + 2 * MAX_FOOTPRINT > RING_RADII.frontier) continue;
       const centre = s + side * (FRONT + MAX_FOOTPRINT);
       const band: Band = centre < RING_RADII.middle ? "middle" : "frontier";
-      add(s, side, band, ranks[band]++);
+      add(s, side, band);
     }
   });
   return out;
@@ -123,7 +122,7 @@ function sectorWidths(live: District[], count: Map<string, { middle: number; fro
   // A sector is at least as wide as the plots its own houses need; the rest is shared by volume.
   const need = live.map((d) => {
     const c = count.get(d.id) ?? { middle: 0, frontier: 0 };
-    const band = (k: "middle" | "frontier") => (c[k] ? (c[k] * 1.04 + 1 + LOST[k]) / DENSITY[k] : 0);
+    const band = (k: "middle" | "frontier") => (c[k] ? (c[k] * 1.18 + 1 + LOST[k]) / DENSITY[k] : 0);
     return Math.max(band("middle"), band("frontier"));
   });
   const want = live.map((d) => Math.max(MIN_ANGLE, d.share * 2 * Math.PI));
@@ -190,12 +189,6 @@ export function computeLayout(buildings: Building[], districts: District[], seed
       if (u >= c && u <= widths[i]! - c) { push(`${live[i]!.id}|${s.row.band}`, s); break; }
     }
   }
-  const sectorIndex = new Map(live.map((d, i) => [d.id, i]));
-  const fraction = (s: Slot, district: string) => {
-    const i = sectorIndex.get(district);
-    return i === undefined ? 0.5 : ccw(s.a, starts[i]!) / widths[i]!;
-  };
-
   const taken = new Set<string>();
   const placed: PlacedBuilding[] = [];
   const atSlot = (b: Building, s: Slot, district: string, ringFallback: boolean): PlacedBuilding => {
@@ -211,12 +204,20 @@ export function computeLayout(buildings: Building[], districts: District[], seed
   };
   const bandOf = (b: Building): Band => (b.district === DOWNTOWN ? "downtown" : b.ring === "frontier" ? "frontier" : "middle");
 
-  // Ghost Town: three short streets running east-west through its yard; `a` holds the plot's x.
+  // Add streets in pairs when the ghost population grows. Existing lots keep their keys.
   const ghostSlots: Slot[] = [];
-  const ghostStreets = [-11.5, 0, 11.5];
+  const ghosts = buildings.filter(b => b.ghost).length;
+  const columns = Math.floor((GHOST_RECT.x1 - GHOST_RECT.x0) / STREET.ghostPitch);
+  const pairs = Math.max(2, Math.ceil(ghosts / (4 * columns)));
+  const halfDepth = pairs * 10.5;
+  const ghostTown = ghosts ? { ...GHOST_RECT, z0: -halfDepth, z1: halfDepth } : null;
+  const ghostStreets = Array.from({length: pairs * 2}, (_, i) => (i - pairs + 0.5) * 10.5);
   for (const sz of ghostStreets) for (const side of [-1, 1] as const) {
-    const row: Row = { key: `g${sz}${side > 0 ? "o" : "i"}`, street: sz, side, r: 0, band: "middle", rank: 0, n: 0 };
-    for (let x = GHOST_RECT.x0 + 2.2, k = 0; x < GHOST_RECT.x1 - 1.8; x += STREET.ghostPitch, k++) ghostSlots.push({ key: `${row.key}:${k}`, row, a: x });
+    const row: Row = { key: `g${sz}${side > 0 ? "o" : "i"}`, street: sz, side, r: 0, band: "middle", n: columns };
+    for (let k = 0; k < columns; k++) {
+      const x = (GHOST_RECT.x0 + GHOST_RECT.x1) / 2 + (k - (columns-1)/2) * STREET.ghostPitch;
+      ghostSlots.push({ key: `${row.key}:${k}`, row, a: x });
+    }
   }
   const ghostKeys = new Set(ghostSlots.map((s) => s.key));
   const ghostAt = (b: Building, s: Slot): PlacedBuilding => {
@@ -247,14 +248,16 @@ export function computeLayout(buildings: Building[], districts: District[], seed
     placed.push(atSlot(b, s, b.district, false)); kept.add(b.id);
   }
 
-  // Pass 2: everyone else takes a plot from a hashed preference list (inner streets and the middle
-  // of the district first, with per-house jitter, so one new house displaces almost nobody).
+  // Give every street equal odds. Each address has a stable preference order across free plots.
   for (const b of order) {
     if (kept.has(b.id)) continue;
     const rng = rngFor(b.id, seed);
     if (b.ghost) {
-      const pick = ghostSlots.map((s) => ({ s, k: Math.abs(s.row.street) * 0.04 + rng() })).sort((p, q) => p.k - q.k).find((p) => !taken.has(p.s.key));
-      placed.push(pick ? ghostAt(b, pick.s) : ghostOverflow(b, placed, rng));
+      // Score every plot before excluding occupied ones. A new neighbour only
+      // displaces an existing ghost when they both wanted the same address.
+      const pick = ghostSlots.map(s => ({ s, k: rng() })).sort((a,b) => a.k - b.k)
+        .find(({s}) => !taken.has(s.key))!;
+      placed.push(ghostAt(b, pick.s));
       continue;
     }
     const band = bandOf(b);
@@ -265,7 +268,7 @@ export function computeLayout(buildings: Building[], districts: District[], seed
       const list = region.get(k);
       if (!list) continue;
       const pick = list
-        .map((s) => ({ s, k: s.row.rank * 0.45 + Math.abs(fraction(s, b.district) - 0.5) * 1.6 + rng() * 1.2 }))
+        .map((s) => ({ s, k: rng() }))
         .sort((p, q) => p.k - q.k)
         .find((p) => !taken.has(p.s.key));
       if (pick) { placed.push(atSlot(b, pick.s, b.district, fallback)); done = true; break; }
@@ -292,31 +295,16 @@ export function computeLayout(buildings: Building[], districts: District[], seed
   }
   if (buildings.some((b) => b.ghost)) for (const sz of ghostStreets) roads.push({ kind: "ghost", path: [[GHOST_RECT.x0 + 0.5, sz], [GHOST_RECT.x1 - 0.5, sz]] });
 
-  // Gardens on about half of the empty plots, so open land reads as yards, not gaps.
+  // Keep some vacant plots as open grass between gardens.
   const gardens: Garden[] = [];
   for (const s of SLOTS) {
     if (taken.has(s.key) || !regionOf.has(s.key)) continue;
     const g = rngFor(s.key, seed + 1);
-    if (g() > 0.55) continue;
+    if (g() > 0.35) continue;
     const r = s.row.street + s.row.side * (FRONT + 1.1);
     gardens.push({ x: Math.cos(s.a) * r, z: Math.sin(s.a) * r, kind: Math.floor(g() * 3), scale: 0.75 + g() * 0.5 });
   }
 
   placed.sort((a, b) => (a.id < b.id ? -1 : 1));
-  return { seed, districts: shapes, buildings: placed, roads, gardens, ghostTown: buildings.some((b) => b.ghost) ? GHOST_RECT : null };
-}
-
-/** More ghosts than Ghost Town plots: a seeded free spot in its yard. */
-function ghostOverflow(b: Building, placed: PlacedBuilding[], rng: () => number): PlacedBuilding {
-  let f = Math.min(b.footprint, 1);
-  for (;;) {
-    for (let k = 0; k < 400; k++) {
-      const x = GHOST_RECT.x0 + f + rng() * (GHOST_RECT.x1 - GHOST_RECT.x0 - 2 * f);
-      const z = GHOST_RECT.z0 + f + rng() * (GHOST_RECT.z1 - GHOST_RECT.z0 - 2 * f);
-      if (placed.every((p) => Math.hypot(p.x - x, p.z - z) >= p.footprint + f)) {
-        return { id: b.id, x, z, footprint: f, district: GHOST_TOWN, ring: "ghost", ringFallback: false, facing: rng() * Math.PI * 2, front: [x, z], slot: `gx:${b.id}` };
-      }
-    }
-    f *= 0.8;
-  }
+  return { seed, districts: shapes, buildings: placed, roads, gardens, ghostTown };
 }

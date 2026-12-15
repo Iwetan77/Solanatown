@@ -6,7 +6,7 @@ A live Solana token map for CoinGecko's Long Tail hackathon. A flame means a poo
 
 ## Setup
 
-Use Node.js 24, pnpm 11, a writable local filesystem for SQLite and a WebGL 2 browser. The tested environment uses WSL Ubuntu. A CoinGecko key with Analyst access enables the full dataset.
+Use Node.js 24, pnpm 11, a writable local data directory and a WebGL 2 browser. The tested environment uses WSL Ubuntu. A CoinGecko key with Analyst access enables the full dataset.
 
 ```sh
 git clone https://github.com/Iwetan77/Solanatown.git
@@ -17,13 +17,17 @@ pnpm i
 pnpm dev
 ```
 
-Open [the village](http://localhost:3000). Set `COINGECKO_API_KEY` in the local file, choose `pro` or `demo` for `COINGECKO_API_TIER` and set `COINGECKO_RPM` within the plan limit. Use at most 100 on Demo. Keep the key off the client. A cold start waits for the first snapshot. Run one server per key so the process-local limiter covers all requests.
+Open [the village](http://localhost:3000). Set `COINGECKO_API_KEY` in the local file, choose `pro` or `demo` for `COINGECKO_API_TIER` and set `COINGECKO_RPM` within the plan limit. Use at most 100 on Demo. Keep the key off the client. A fresh install waits for its first snapshot. Later starts can show a recent saved town immediately. A checkpoint over ten minutes old triggers a refresh before the response. If the feed is empty, the last known snapshot keeps its original timestamp. Run one server per key so the process-local limiter covers all requests.
+
+Local runs use Node 24's built-in SQLite support for five-minute measurements in `data/solanatown.sqlite`. The checkpoint in `data/state.json.gz` stores the latest town, token metadata, peaks, launch cohorts and hourly comparisons. The first local checkpoint imports prior SQLite history without changing the old rows. Override the paths with `SOLANATOWN_DB` and `SOLANATOWN_STATE`.
+
+For Vercel, connect a **private** Blob store using the server-side `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` with OIDC. A connected store replaces the local recorder with a compressed checkpoint written at most once per 20 minutes per process. Recent observations can be lost on restart. There is no SQLite archive in this mode. Without a store, history on Vercel lasts only for the lifetime of each instance. The limiter and refresh lock are process-local. Use one writer per API key.
 
 Use the **search bar** to find a token by symbol, name or contract address, or a wallet by address. Select **Hottest** to inspect a spike or **Ghost Town** to examine thin or collapsed liquidity. Hover a roof for the underlying metrics, click a walker for the latest sampled trade, drag to orbit, right-drag to pan and scroll to zoom. The field guide explains the map. The trees and gardens on empty plots, the river, lake and hills are scenery.
 
 ## How CoinGecko API is used
 
-The server sends the key in a header. It validates responses with Zod, shares in-flight requests, caches results by path, backs off on 429 and caps the token bucket at 300 requests per minute. Snapshots refresh every 45 seconds while the server runs. On-demand lookups share the same budget. [Endpoint contracts and plan notes](docs/ENDPOINTS.md) and [mapping decisions](docs/DECISIONS.md) detail the sampled fields.
+The server sends the key in a header. It validates responses with Zod, shares in-flight requests, caches results by path, backs off on 429 and caps the token bucket at 300 requests per minute. When an incoming request finds a snapshot between 45 seconds and ten minutes old, it receives the timestamped snapshot and starts a background refresh. On-demand lookups share the same budget. [Endpoint contracts and plan notes](docs/ENDPOINTS.md) and [mapping decisions](docs/DECISIONS.md) detail the sampled fields.
 
 In the table, `N` expands to `/onchain/networks/solana`. Braced names are addresses or IDs.
 
@@ -55,7 +59,7 @@ Heat compares the last hour with the hourly rate over the preceding portion of t
 
 ## How Solana is used
 
-Every displayed pool comes from Solana. Town Hall copies the full mint and links to Solscan. Each walker is a wallet: an orange shirt means its last sampled trade was a buy, blue means a sell, and size follows USD trade buckets. Skin tone and hair vary per wallet and carry no meaning. Only the last sampled trade per wallet is shown, up to 400 walkers. Trades are sampled from the 12 busiest pools on every refresh plus 12 that rotate through the rest, and each house first gets up to 12 of its newest traders before any house gets more, so one busy token can't fill the town. Selecting a house draws a crowd: the wallets that traded it plus the nearest walkers. That movement is a UI interaction, not a trade.
+Every displayed pool comes from Solana. Town Hall copies the full mint and links to Solscan. Each walker is a wallet: an orange shirt means its last sampled trade was a buy, blue means a sell, and size follows USD trade buckets. Skin tone and hair vary per wallet and carry no meaning. Buyers approach along the street in front of a house. Sellers head away along that street. Walkers steer around buildings. Only the last sampled trade per wallet is shown, up to 400 walkers. Trades are sampled from the 12 busiest pools on every refresh plus 12 that rotate through the rest, and each house first gets up to 12 of its newest traders before any house gets more, so one busy token can't fill the town. Selecting a house draws a crowd: the wallets that traded it plus the nearest walkers. That movement is a UI interaction, not a trade.
 
 **Search** takes a symbol, a contract address or a wallet. Tokens on the map open their Town Hall. A full address that isn't on the map goes to `/api/lookup/{address}`, which asks CoinGecko whether it is a Solana token (price, liquidity, volume, FDV) or a wallet (portfolio value, realized and unrealized PnL, top holdings, best and worst realized trades). Holdings that have a house here are one click away. A wallet that is walking in the village is followed by the camera. Lookups have their own budget of 30 a minute inside the shared 300 rpm limit, so searches never starve the village refresh.
 
@@ -94,10 +98,10 @@ On the original WSL host, export `LD_LIBRARY_PATH=$HOME/.cache/pw-libs/root/usr/
 - The map is a rotating sample. District area follows observed volume share, with minimum widths for readability, and a district is widened when it needs room for its houses (for example, many tokens whose CoinGecko categories haven't loaded yet). The labels always show the real share. If a district's plots run out, a house can move to the other maturity band of the same district; Town Hall says so. Use the displayed percentages and raw metrics.
 - A verdict starts at 100 and floors at zero. Unknown checks are skipped and listed, so a high score with sparse data offers little evidence. The latest 30 liquidity events can cover less than a day. Large turnover alone cannot establish wash trading. Scores are heuristics. They do not provide investment advice.
 - [Replay](http://localhost:3000/replay) follows up to 60 current long-tail pools by volume through 168 completed hourly slots. It shows price and volume only. The current selection introduces survivorship bias. Missing candles remain unknown.
-- SQLite stores observations every five minutes while running. Peak liquidity is token-level across observed main pools. Pool switches can affect the comparison. The Almanac compares available observations within a day and only counts ghost transitions among matching tokens. Coverage can change while category metadata loads.
+- Local SQLite samples require incoming traffic and at least five minutes between observations. Inactive periods leave gaps. Unseen token peaks expire after 14 days. Launch cohorts are retained for 37 days. Peak liquidity is token-level across observed main pools. Pool switches can affect the comparison. The Almanac compares available observations within a day and only counts ghost transitions among matching tokens. Coverage can change while category metadata loads.
 - Launch cohorts use the observed DEX as a venue proxy. Only pools first observed under 24 hours old enter. Survival uses the first available observation at or after each mark. Rechecks can lag during downtime. A missing reading stays pending. No historic liquidity is inferred from candles.
 - The API plan, supported DEXs and returned wallet balance page limit coverage. Unknown PnL stays neutral. The browser wallet tests use a mock connection.
-- The performance test measures CPU work inside the frame callback. Browser presentation intervals can be longer on software graphics.
+- The performance test requires 300 distinct sampled tokens and 400 wallets. It measures CPU work inside the frame callback. Browser presentation intervals can be longer on software graphics.
 
 ## Attribution
 

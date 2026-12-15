@@ -1,16 +1,16 @@
 import * as THREE from "three";
 import { mulberry32 } from "@/sim/rng";
 import { makeNoise2D } from "@/sim/noise";
-import { WORLD as K, type Layout } from "@/sim/layout";
+import { STREET, WORLD as K, type Layout } from "@/sim/layout";
 import type { Building, District } from "@/sim/model";
 
 // Scenery is designed in base units; world = base × K (the same factor the layout uses).
-const river = (x: number) => -50 + Math.sin(x / 7) * 3 - 0.009 * Math.max(0, x - 22) ** 2 + 0.009 * Math.min(0, x + 20) ** 2;
-const lake = (x: number, z: number) => Math.hypot((x + 48) / 15, (z + 27) / 11);
+const river = (x: number) => -55 + Math.sin(x / 7) * 3 - 0.009 * Math.max(0, x - 22) ** 2 + 0.009 * Math.min(0, x + 20) ** 2;
+const lake = (x: number, z: number) => Math.hypot((x + 54) / 15, (z + 34) / 11);
 const hill = makeNoise2D(21);
 const elevation = (wx: number, wz: number) => {
   const x = wx / K, z = wz / K;
-  const edge = x > 48 && x < 82 && Math.abs(z) < 17 ? 0 : THREE.MathUtils.smoothstep(Math.hypot(x, z), 50, 94);
+  const edge = x > 48 && x < 82 && Math.abs(z) < 58 ? 0 : THREE.MathUtils.smoothstep(Math.hypot(x, z), 50, 94);
   return -0.025 + edge * (6 + 5 * hill(x / 22, z / 22));
 };
 
@@ -37,6 +37,8 @@ export function landscape() {
   }
   const dummy = new THREE.Object3D();
   const wood = new THREE.MeshLambertMaterial({flatShading:true});
+  const groves: {mesh: THREE.InstancedMesh; y: number}[] = [];
+  let cleared = 16;
   function grove(g: THREE.BufferGeometry,y:number,colors:string[]) {
     const mesh=new THREE.InstancedMesh(g,wood,trees.length);
     trees.forEach(([x,z,s],i)=>{
@@ -47,6 +49,7 @@ export function landscape() {
       mesh.setMatrixAt(i,dummy.matrix);
       mesh.setColorAt(i,new THREE.Color(colors[Math.floor(rand()*colors.length)]!));
     });
+    groves.push({mesh,y});
     group.add(mesh);
   }
   grove(new THREE.CylinderGeometry(.16,.24,1.7,5),.65,["#865634"]);
@@ -93,9 +96,22 @@ export function landscape() {
       ctx.fill();
     }
     base();
+    const edge = layout.ghostTown ? layout.ghostTown.z1 / K + 2 : 15;
+    if (cleared !== edge+1) for (const {mesh:grove,y} of groves) {
+      trees.forEach(([x,z,s],i) => {
+        if (x<=49*K || x>=81*K) return;
+        dummy.position.set(x,elevation(x,z)+y*s,z);
+        dummy.rotation.y=x;
+        dummy.scale.setScalar(Math.abs(z)<(edge+1)*K ? 0 : s);
+        dummy.updateMatrix();
+        grove.setMatrixAt(i,dummy.matrix);
+      });
+      grove.instanceMatrix.needsUpdate=true;
+    }
+    cleared = edge+1;
     if(layout.ghostTown) {
       ctx.fillStyle="#a9b2a0";
-      ctx.beginPath(); ctx.roundRect(52,-15,28,30,4); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(52,-edge,28,2*edge,4); ctx.fill();
     }
     for(let i=0;i<14000;i++){
       const x=rng()*156-78,z=rng()*156-78;
@@ -114,7 +130,7 @@ export function landscape() {
       ctx.fillRect(-.24,.55*p.footprint,.48,.75+.45*p.footprint);
       ctx.restore();
     }
-    const width={main:2.1,street:1.6,avenue:1.9,spoke:1.5,ghost:1.4} as const;
+    const width={main:2.65,street:2*STREET.half,avenue:2*STREET.avenueHalf,spoke:1.85,ghost:2*STREET.half} as const;
     for(const road of layout.roads){
       ctx.beginPath();
       for(const [x,z] of road.path) ctx.lineTo(x,z);
@@ -127,12 +143,12 @@ export function landscape() {
       ctx.strokeStyle=color;ctx.lineWidth=7-i*1.25;ctx.beginPath();
       for(let x=-96;x<=96;x++)ctx.lineTo(x,river(x));
       ctx.stroke();
-      oval(-48,-27,15-i*1.3,11-i*1.3,color);
+      oval(-54,-34,15-i*1.3,11-i*1.3,color);
     }
     for(let i=0;i<220;i++){
       const x=rng()*160-80,z=river(x)+rng()*3-1.5;
       oval(x,z,.18+rng()*.6,.055,"#ffffff9c");
-      const a=-48+rng()*20-10,b=-27+rng()*14-7;
+      const a=-54+rng()*20-10,b=-34+rng()*14-7;
       if(lake(a,b)<.75)oval(a,b,.55,.07,"#ffffff94");
     }
     // Bake directional soft shadows into the ground on refresh instead of running shadow passes per frame.
