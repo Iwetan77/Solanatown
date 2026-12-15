@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildModel, fmt, type Building, type District } from "@/sim/model";
 import { computeLayout } from "@/sim/layout";
 import type { VillageSnapshot } from "@/shared/types";
-import { VillageScene } from "./scene";
+import { VillageScene, type Walker } from "./scene";
 import { TownHall } from "./TownHall";
 import { Legend } from "./Legend";
 import { WalletHouse } from "./WalletHouse";
 
-type Hover = { b: Building | null; v: { wallet: string; kind: string; usd: number | null } | null; x: number; y: number };
+type Hover = { b: Building | null; v: Walker | null; x: number; y: number };
 
 declare global {
   interface Window {
@@ -26,6 +26,7 @@ export default function Village() {
   const [snap, setSnap] = useState<VillageSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hover, setHover] = useState<Hover>({ b: null, v: null, x: 0, y: 0 });
+  const [walker,setWalker]=useState<Walker|null>(null);
   const [selected, setSelected] = useState<Building | null>(null);
 
   const model = useMemo(() => (snap ? buildModel(snap.tokens) : null), [snap]);
@@ -55,6 +56,7 @@ export default function Village() {
     if (!el) return;
     const lowFx = new URLSearchParams(window.location.search).has("lowfx");
     const s = new VillageScene(el, {
+      onWalker:setWalker,
       onHover: (p, v, x, y) => setHover({ b: p?.building ?? null, v, x, y }),
       onSelect: (p) => setSelected(p?.building ?? null),
     }, { antialias: !lowFx });
@@ -135,6 +137,13 @@ export default function Village() {
       {error && <div className="loading error" role="alert">Couldn&apos;t load the village: {error}. Retrying every 45s.</div>}
       {model && <Legend districts={model.districts} />}
       {(hover.b || hover.v) && !selected?.id?.startsWith("__") && <Tooltip hover={hover} />}
+      {walker && <aside className="walker-card">
+        <button className="icon-btn" aria-label="Close villager" onClick={()=>setWalker(null)}>×</button>
+        <h2>{walker.kind==="you"?"Your villager":"Villager"}</h2>
+        <a href={"https://solscan.io/account/"+walker.wallet} target="_blank" rel="noreferrer">{walker.wallet}</a>
+        <p>Last sampled trade · {walker.kind==="you"?"unknown":walker.kind+" "+walker.symbol} · {walker.usd===null?"unknown":"$"+walker.usd.toLocaleString()}</p>
+        <small>{walker.tradeAt ? new Date(walker.tradeAt).toLocaleString() : "unknown"}</small>
+      </aside>}
       <TownHall key={selected?.id ?? "none"} building={selected} snap={snap} onClose={() => select(null)} districts={model?.districts ?? []} />
     </div>
   );
@@ -154,7 +163,7 @@ function Tooltip({ hover }: { hover: Hover }) {
       <div className="tooltip" style={style}>
         <div className="tt-title">Wallet <span className="num">{hover.v.wallet.slice(0, 4)}…{hover.v.wallet.slice(-4)}</span></div>
         <dl>
-          <dt>Last trade</dt><dd>{hover.v.kind === "you" ? "you" : hover.v.kind}</dd>
+          <dt>Last trade</dt><dd>{hover.v.kind === "you" ? "you" : hover.v.kind+" "+hover.v.symbol}</dd>
           <dt>Size</dt><dd className="num">{hover.v.usd === null ? "unknown" : `$${fmt(hover.v.usd)}`}</dd>
         </dl>
       </div>

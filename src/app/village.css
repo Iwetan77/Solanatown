@@ -127,3 +127,7 @@ button:disabled {opacity:.6;cursor:not-allowed}
   .townhall {top:42%;width:100%;right:0;bottom:0}
   .district-label span {display:none}
 }
+
+.walker-card {bottom:120px;right:18px;width:min(300px,90vw);overflow-wrap:anywhere;padding:16px}
+.walker-card h2 {font:600 22px var(--f-display);margin:0 0 12px}
+.walker-card button {float:right}

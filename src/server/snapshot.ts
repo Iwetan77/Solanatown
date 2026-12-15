@@ -44,7 +44,7 @@ const g = globalThis as unknown as { __village?: State };
 const state: State = (g.__village ??= { snap: null, building: null, timer: null, calls: 0 });
 
 const infoCache = new Map<string, TokenInfoLite>();
-const tradeCache = new Map<string, TradeLite[]>();
+
 
 async function counted<T>(p: () => Promise<T>): Promise<T | null> {
   state.calls++;
@@ -101,10 +101,11 @@ async function build(first: boolean): Promise<VillageSnapshot> {
   });
 
   // trades for the most active buildings → villagers (real wallets only)
+  const tradeCache = new Map<string, TradeLite[]>();
   const active = [...tokens].sort((a, b) => (b.volume.h1 ?? 0) - (a.volume.h1 ?? 0)).slice(0, TRADES_PER_REFRESH);
   await pool(active, 5, async (t) => {
     const r = await counted(() => cg().get(`/onchain/networks/${N}/pools/${t.pool.address}/trades`, TradeList, TRADES_TTL));
-    if (r) tradeCache.set(t.address, r.data.slice(0, 40).map((d) => ({
+    if (r) tradeCache.set(t.address, r.data.map((d) => ({
       wallet: d.attributes.tx_from_address, kind: d.attributes.kind, usd: num(d.attributes.volume_in_usd),
       ts: d.attributes.block_timestamp, anomalous: d.attributes.is_anomalous ?? false,
     })));

@@ -156,6 +156,8 @@ export type Villager = {
   age: number;
   /** "you" villagers cycle through several targets */
   route?: V2[];
+  tradeAt?: string;
+  road?: V2[];
 };
 
 export type SimOptions = { seed?: number; max?: number; separation?: number };
@@ -172,6 +174,7 @@ export function sizeForUsd(usd: number | null): number {
 
 export class VillageSim {
   readonly villagers: Villager[] = [];
+  private spare: Villager[] = [];
   private byId = new Map<string, Villager>();
   private grid: Grid;
   private noise: (x: number, y: number) => number;
@@ -197,14 +200,21 @@ export class VillageSim {
   upsert(spec: Omit<Villager, "mover" | "age" | "state"> & { start?: V2 }): boolean {
     const existing = this.byId.get(spec.id);
     if (existing) {
+      if(existing.state==="converge") existing.mover.maxSpeed/=2;
       Object.assign(existing, { ...spec, mover: existing.mover, state: spec.kind === "sell" ? "flee" : "arrive", age: 0 });
       return true;
     }
     if (this.villagers.length >= this.max) return false;
     const a = this.rand() * Math.PI * 2;
     const start = spec.start ?? (spec.kind === "sell" ? { x: spec.home.x + Math.cos(a) * 0.8, z: spec.home.z + Math.sin(a) * 0.8 } : { x: spec.home.x + Math.cos(a) * (6 + this.rand() * 6), z: spec.home.z + Math.sin(a) * (6 + this.rand() * 6) });
-    const mover = new Mover(start.x, start.z, spec.kind === "you" ? 4 : 2.2 + this.rand() * 1.2, 5);
-    const vil: Villager = { ...spec, mover, age: 0, state: spec.kind === "sell" ? "flee" : "arrive" };
+    const recycled = this.spare.pop();
+    const mover = recycled?.mover ?? new Mover(0,0);
+    mover.pos = v(start.x,start.z);
+    mover.vel = v();
+    mover.acc = v();
+    mover.maxSpeed = spec.kind === "you" ? 4 : 2.2 + this.rand() * 1.2;
+    mover.maxForce = 5;
+    const vil: Villager = Object.assign(recycled ?? {}, { route: undefined, tradeAt: undefined, road: undefined }, spec, {mover,age:0,state: spec.kind === "sell" ? "flee" as const : "arrive" as const});
     this.villagers.push(vil);
     this.byId.set(vil.id, vil);
     return true;
@@ -212,7 +222,7 @@ export class VillageSim {
 
   remove(id: string): void {
     const i = this.villagers.findIndex((x) => x.id === id);
-    if (i >= 0) { this.villagers.splice(i, 1); this.byId.delete(id); }
+    if (i >= 0) { this.spare.push(this.villagers.splice(i, 1)[0]!); this.byId.delete(id); }
   }
 
   get(id: string): Villager | undefined {
@@ -235,11 +245,12 @@ export class VillageSim {
       const f = this.focus;
       const pulled = f && vl.kind !== "you" && hyp(m.pos.x - f.at.x, m.pos.z - f.at.z) < f.radius;
       if (pulled) {
+        if(vl.state!=="converge") m.maxSpeed *= 2;
         vl.state = "converge";
         m.applyForce(arrive(m, f.at, 5));
         m.applyForce(scale(cohere(m, near, 3), 0.3));
       } else {
-        if (vl.state === "converge") vl.state = "wander";
+        if (vl.state === "converge") { m.maxSpeed /= 2; vl.state = vl.kind==="sell"?"flee":"arrive"; }
         if (vl.kind === "you" && vl.route?.length) {
           const tgt = vl.route[0]!;
           m.applyForce(arrive(m, tgt, 3));
@@ -248,6 +259,7 @@ export class VillageSim {
           m.applyForce(arrive(m, vl.home, 4));
           if (hyp(m.pos.x - vl.home.x, m.pos.z - vl.home.z) < 1.2 && m.speed() < 0.4) vl.state = "wander";
         } else if (vl.state === "flee") {
+          if (vl.road) m.applyForce(scale(followPath(m,vl.road,1),.42));
           m.applyForce(seek(m, vl.exit));
           m.applyForce(scale(flee(m, vl.home, 4), 0.8));
           if (hyp(m.pos.x - vl.exit.x, m.pos.z - vl.exit.z) < 1.5) vl.state = "wander";

@@ -7,6 +7,7 @@ test("selecting a busy building makes villagers converge on it", async ({ page }
   const count = await dbg(page, (d) => d.villagerCount());
   console.log("villagers", count);
   expect(count).toBeGreaterThan(30);
+  console.log("frame samples before selection", (await dbg(page,d=>d.frameTimes())).slice(-12));
   const id = await dbg(page, (d) => d.hottest() ?? d.busiest());
   expect(id).toBeTruthy();
   const before = await page.evaluate((i) => (window as unknown as { __debug: { villagersNear: (a: string, r: number) => number } }).__debug.villagersNear(i!, 6), id);

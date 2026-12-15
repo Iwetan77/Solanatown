@@ -24,8 +24,12 @@ export function districtColor(id: string, idx: number): string {
 }
 
 type Pick = { building: Building; placed: PlacedBuilding };
+export type Walker = {
+  wallet:string; kind:string; usd:number|null; symbol:string; tradeAt?:string; pnlPositive:boolean|null;
+};
 export type SceneEvents = {
-  onHover: (p: Pick | null, villager: { wallet: string; kind: string; usd: number | null } | null, x: number, y: number) => void;
+  onWalker: (v: Walker | null)=>void;
+  onHover: (p: Pick | null, villager: Walker | null, x: number, y: number) => void;
   onSelect: (p: Pick | null) => void;
 };
 
@@ -64,6 +68,7 @@ export class VillageScene {
   private ringMesh: THREE.InstancedMesh | null = null;
   private hotList: Array<{ b: Building; p: PlacedBuilding; idx: number }> = [];
   private villagerMesh: THREE.InstancedMesh;
+  private headMesh: THREE.InstancedMesh;
   private pouchMesh: THREE.InstancedMesh;
   private selectionRing: THREE.Mesh;
   private emberPts: THREE.Points;
@@ -120,8 +125,19 @@ export class VillageScene {
     this.scene.add(sun, this.land.group);
     this.scene.add(this.dynamic);
 
-    const capsule = new THREE.CapsuleGeometry(0.22, 0.42, 2, 6).translate(0, 0.43, 0);
-    this.villagerMesh = new THREE.InstancedMesh(capsule, new THREE.MeshLambertMaterial({ emissive: "#2a1a10", emissiveIntensity: 0.4 }), 420);
+    const coat=mergeGeometries([
+      new THREE.BoxGeometry(.42,.41,.34).translate(0,.34,0),
+      new THREE.BoxGeometry(.55,.22,.27).translate(0,.38,0),
+      new THREE.BoxGeometry(.49,.14,.46).translate(0,.89,-.02)
+    ]);
+    this.villagerMesh = new THREE.InstancedMesh(coat,new THREE.MeshLambertMaterial(),400);
+    const face=mergeGeometries([
+      new THREE.BoxGeometry(.44,.35,.4).translate(0,.69,0),
+      ...[-.12,.12].map(x=>new THREE.BoxGeometry(.15,.14,.21).translate(x,.07,0))
+    ]);
+    this.headMesh=new THREE.InstancedMesh(face,new THREE.MeshLambertMaterial({color:"#ffca90"}),400);
+    this.headMesh.frustumCulled=false;
+    this.scene.add(this.headMesh);
     this.villagerMesh.count = 0;
     this.villagerMesh.frustumCulled = false;
     this.villagerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(420 * 3), 3);
@@ -296,11 +312,11 @@ export class VillageScene {
       const n = live.filter((b) => b.ghost).length;
       el.innerHTML = `<b>Ghost Town</b><span class="num">${n} ghosts</span>`;
       const obj = new CSS2DObject(el);
-      obj.position.set((layout.ghostTown.x0 + layout.ghostTown.x1) / 2, 4, layout.ghostTown.z0 - 3);
+      obj.position.set(layout.ghostTown.x0 + 2, 4, layout.ghostTown.z0 - 3);
       this.dynamic.add(obj);
     }
 
-    this.spawnVillagers(trades);
+    this.spawnVillagers(trades,layout);
     if (this.selected) {
       const selected=this.byId.get(this.selected);
       if(!selected) this.select(null);
@@ -313,7 +329,7 @@ export class VillageScene {
   }
 
   /** one villager per wallet, from that wallet's most recent real trade on a visible building */
-  private spawnVillagers(trades: Record<string, TradeLite[]>): void {
+  private spawnVillagers(trades: Record<string, TradeLite[]>,layout:Layout): void {
     const latest = new Map<string, { t: TradeLite; building: string }>();
     for (const [building, list] of Object.entries(trades)) {
       if (!this.byId.has(building)) continue;
@@ -322,7 +338,7 @@ export class VillageScene {
         if (!prev || prev.t.ts < t.ts) latest.set(t.wallet, { t, building });
       }
     }
-    const want = [...latest.entries()].sort((a, b) => (a[1].t.ts < b[1].t.ts ? 1 : -1)).slice(0, 390);
+    const want = [...latest.entries()].sort((a, b) => (a[1].t.ts < b[1].t.ts ? 1 : -1)).slice(0, this.sim.max-Number(!!this.sim.get("__you__")));
     const keep = new Set(want.map(([w]) => w));
     for (const v of [...this.sim.villagers]) if (v.kind !== "you" && (!keep.has(v.id) || !this.byId.has(v.building))) this.sim.remove(v.id);
     for (const [wallet, { t, building }] of want) {
@@ -332,8 +348,14 @@ export class VillageScene {
       const exitR = pick.building.ring === "ghost" ? 0 : RING_RADII.frontier + 4;
       const exit: V2 = exitR ? { x: Math.cos(ang) * exitR, z: Math.sin(ang) * exitR } : { x: pick.placed.x + 12, z: pick.placed.z };
       const existing = this.sim.get(wallet);
-      if (existing && existing.building === building && existing.kind === t.kind) continue;
-      this.sim.upsert({ id: wallet, wallet, kind: t.kind, usd: t.usd, size: sizeForUsd(t.usd), pnlPositive: null, building, home, exit });
+      const road = t.kind==="sell" && pick.building.ring!=="ghost"
+        ? layout.roads.slice(2).map(line=>line.map(([x,z])=>({x,z}))).sort((a,b)=>distance(a.at(-1)!,exit)-distance(b.at(-1)!,exit))[0]
+        : undefined;
+      if (existing && existing.building === building && existing.kind === t.kind && existing.tradeAt===t.ts) {
+        Object.assign(existing,{home,exit,road});
+        continue;
+      }
+      this.sim.upsert({ id: wallet, wallet, kind: t.kind, tradeAt:t.ts, road, usd: t.usd, size: sizeForUsd(t.usd), pnlPositive: null, building, home, exit });
     }
   }
 
@@ -368,6 +390,7 @@ export class VillageScene {
 
   select(id: string | null): void {
     this.labelsDirty=true;
+    this.events.onWalker(null);
     this.selected = id;
     const p = id ? this.byId.get(id) : undefined;
     if (!p) {
@@ -395,35 +418,33 @@ export class VillageScene {
     return [...this.byId.values()];
   }
 
-  private onMove = (e: PointerEvent) => {
+  private onMove = (e: MouseEvent) => {
     const r = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.pointerPx = { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   private onLeave = () => { this.pointer.set(-9, -9); this.events.onHover(null, null, 0, 0); };
-  private onClick = () => {
-    const hit = this.raycastBuilding();
-    this.select(hit?.building.id ?? null);
+  private onClick = (event: MouseEvent) => {
+    this.onMove(event);
+    const {building,walker} = this.hit();
+    this.select(building?.building.id??null);
+    this.events.onWalker(walker);
   };
 
-  private raycastBuilding(): Pick | null {
-    if (this.pointer.x < -2) return null;
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const hits = this.raycaster.intersectObjects(this.buildingMeshes.map((m) => m.mesh), false);
-    const h = hits[0];
-    if (!h || h.instanceId === undefined) return null;
-    const entry = this.buildingMeshes.find((m) => m.mesh === h.object);
-    const id = entry?.ids[h.instanceId];
-    return id ? this.byId.get(id) ?? null : null;
-  }
-
-  private raycastVillager(): { wallet: string; kind: string; usd: number | null } | null {
-    if (this.pointer.x < -2 || !this.villagerMesh.count) return null;
-    this.raycaster.setFromCamera(this.pointer, this.camera);
-    const h = this.raycaster.intersectObject(this.villagerMesh, false)[0];
-    if (!h || h.instanceId === undefined) return null;
-    const v = this.sim.villagers[h.instanceId];
-    return v ? { wallet: v.wallet, kind: v.kind, usd: v.usd } : null;
+  private hit(): {building:Pick|null;walker:Walker|null} {
+    this.raycaster.setFromCamera(this.pointer,this.camera);
+    const meshes = this.buildingMeshes.map(m=>m.mesh);
+    const hit=this.raycaster.intersectObjects([...meshes,this.villagerMesh,this.headMesh],false)[0];
+    const empty={building:null,walker:null};
+    if(!hit || hit.instanceId===undefined) return empty;
+    if(hit.object===this.villagerMesh || hit.object===this.headMesh) {
+      const v=this.sim.villagers[hit.instanceId];
+      if(!v) return empty;
+      const {wallet,kind,usd,tradeAt,pnlPositive}=v;
+      return {building:null,walker:{wallet,kind,usd,tradeAt,pnlPositive,symbol:this.byId.get(v.building)?.building.symbol??"unknown"}};
+    }
+    const id=this.buildingMeshes.find(m=>m.mesh===hit.object)?.ids[hit.instanceId];
+    return {building:id?this.byId.get(id)??null:null,walker:null};
   }
 
   private onResize = () => {
@@ -446,16 +467,14 @@ export class VillageScene {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     if (!this.byId.size) {this.last=now; return;}
-    const frameDt = Math.min(0.1, (now - this.last) / 1000);
+    const frameDt = Math.max(0, Math.min(.5,(now-this.last)/1000));
     this.last = now;
     const start = performance.now();
     this.t += frameDt;
 
     // fixed-timestep agents
     this.acc += frameDt;
-    let steps = 0;
-    while (this.acc >= DT && steps < 2) { this.sim.step(DT); this.acc -= DT; steps++; }
-    if (steps === 2) this.acc = 0;
+    while (this.acc >= DT) { this.sim.step(DT); this.acc -= DT; }
 
     if (this.windTarget) this.field.steerBias(this.windTarget.angle, 0.004, this.windTarget.strength);
     for (const e of this.emitters) emit(e.kind === 0 ? this.embers : this.soft, e, frameDt);
@@ -481,10 +500,9 @@ export class VillageScene {
     if (this.selectionRing.visible) (this.selectionRing.material as THREE.MeshBasicMaterial).opacity = 0.65 + 0.3 * Math.sin(this.t * 3);
 
     if (this.pointer.x >= -2 && ++this.hoverThrottle % 3 === 0) {
-      const b = this.raycastBuilding();
-      const v = b ? null : this.raycastVillager();
+      const {building:b,walker:v}=this.hit();
       this.events.onHover(b, v, this.pointerPx.x, this.pointerPx.y);
-      this.renderer.domElement.style.cursor = b ? "pointer" : "";
+      this.renderer.domElement.style.cursor = b || v ? "pointer" : "";
     }
 
     this.renderer.info.reset();
@@ -522,8 +540,8 @@ export class VillageScene {
     }
   }
 
-  private buyColor = new THREE.Color("#ffa95a");
-  private sellColor = new THREE.Color("#74c7e6");
+  private buyColor = new THREE.Color("#ff6727");
+  private sellColor = new THREE.Color("#238ad3");
   private youColor = new THREE.Color("#fff1a8");
   private syncVillagers(): void {
     const vs = this.sim.villagers;
@@ -535,6 +553,7 @@ export class VillageScene {
       this.dummy.rotation.set(0, Math.atan2(v.mover.vel.x, v.mover.vel.z), 0);
       this.dummy.scale.set(s, s, s);
       this.dummy.updateMatrix();
+      this.headMesh.setMatrixAt(i,this.dummy.matrix);
       this.villagerMesh.setMatrixAt(i, this.dummy.matrix);
       this.villagerMesh.setColorAt(i, v.kind === "you" ? this.youColor : v.kind === "buy" ? this.buyColor : this.sellColor);
       if (v.pnlPositive) {
@@ -544,7 +563,9 @@ export class VillageScene {
         this.pouchMesh.setMatrixAt(pouches++, this.dummy.matrix);
       }
     }
-    this.villagerMesh.count = vs.length;
+    this.headMesh.count = this.villagerMesh.count = vs.length;
+    this.headMesh.instanceMatrix.needsUpdate=true;
+    this.villagerMesh.boundingSphere=this.headMesh.boundingSphere=null;
     this.villagerMesh.instanceMatrix.needsUpdate = true;
     if (this.villagerMesh.instanceColor) this.villagerMesh.instanceColor.needsUpdate = true;
     this.pouchMesh.count = pouches;
@@ -590,6 +611,7 @@ export class VillageScene {
   }
 }
 
+function distance(a:V2,b:V2) {return Math.hypot(a.x-b.x,a.z-b.z);}
 function orientation(b: Building) { return ((hashString(b.id) % 5)-2)*.16; }
 
 function shapeOf(b: Building): number {
