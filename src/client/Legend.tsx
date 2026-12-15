@@ -25,7 +25,7 @@ export function Legend({ districts }: { districts: District[] }) {
             <li><Swatch kind="ghost" /><span><b>Ghost Town</b> liquidity under ${GHOST.liquidityFloorUsd.toLocaleString()} or down ≥{GHOST.collapseFraction * 100}% from our recorded peak, or reporting more than ${GHOST.maxPlausibleLiquidityUsd / 1e9}B, which no real pool holds</span></li>
             <li><Swatch kind="buy" /><span><b>Orange shirt</b> a wallet whose last trade was a buy, walking in</span></li>
             <li><Swatch kind="sell" /><span><b>Blue shirt</b> a wallet that sold, walking away. Size = trade size. Skin and hair are decoration</span></li>
-            <li><Swatch kind="rings" /><span><b>Rings</b> downtown: majors · middle: established · edge: launched &lt;24h</span></li>
+            <li><Swatch kind="rings" /><span><b>Rings</b> downtown: majors · middle: established · edge: the Degen Frontier, launched &lt;24h</span></li>
             <li><Swatch kind="height" /><span><b>Gardens &amp; trees</b> empty plots. Scenery, not data</span></li>
           </ul>
           <p>A gold villager tours your reported holdings. A green home roof and gold pouch mark positive total PnL, red means negative and grey means zero or unknown.</p>

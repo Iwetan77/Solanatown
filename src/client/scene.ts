@@ -9,7 +9,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Building, District } from "@/sim/model";
 import { DOWNTOWN, GHOST_TOWN, money } from "@/sim/model";
 import type { Layout, PlacedBuilding } from "@/sim/layout";
-import { GHOST_RECT, WORLD } from "@/sim/layout";
+import { GHOST_RECT, RING_RADII, WORLD } from "@/sim/layout";
 import { streetTrip } from "@/sim/streets";
 import { landscape } from "./landscape";
 import { hashString } from "@/sim/rng";
@@ -441,6 +441,17 @@ export class VillageScene {
       obj.position.set(layout.ghostTown.x0 + 2, 4, layout.ghostTown.z0 - 3);
       this.dynamic.add(obj);
     }
+    const fresh = live.filter((b) => b.ring === "frontier" && !b.ghost).length;
+    if (fresh) {
+      const el = document.createElement("div");
+      el.className = "district-label degen-label";
+      el.dataset.kind = "degen";
+      el.innerHTML = `<b>Degen Frontier</b><span class="num">${fresh} launches &lt;24h</span>`;
+      const obj = new CSS2DObject(el);
+      const r = (RING_RADII.frontier + 3) * Math.SQRT1_2;
+      obj.position.set(-r, 3, -r);
+      this.dynamic.add(obj);
+    }
 
     this.lastTrades=trades;
     this.lots=layout;
@@ -547,6 +558,18 @@ export class VillageScene {
     this.updateObstacles();
     this.sim.upsert({ id: "__you__", wallet, kind: "you", usd: null, size: 1.4, pnlPositive, building: targets[0] ?? "", home: { x: 1.5, z: 1.5 }, exit: { x: 0, z: 0 }, start, route: route.length ? route : [{ x: 1.5, z: 1.5 }] });
     return targets;
+  }
+
+  /** Fly to the side of the outer ring where most launches under 24h stand. */
+  flyToFrontier() {
+    let x = 0, z = 0;
+    for (const { building: b, placed: p } of this.byId.values()) if (b.ring === "frontier" && !b.ghost) { const r = Math.hypot(p.x, p.z) || 1; x += p.x / r; z += p.z / r; }
+    const a = x || z ? Math.atan2(z, x) : -Math.PI / 2;
+    const R = (RING_RADII.middle + RING_RADII.frontier) / 2;
+    const to = new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R);
+    const cam = to.clone().add(new THREE.Vector3(Math.cos(a) * 26 * WORLD, 30 * WORLD, Math.sin(a) * 26 * WORLD));
+    this.select(null);
+    this.focusAnim = { from: this.controls.target.clone(), to, camFrom: this.camera.position.clone(), camTo: cam, t: 0 };
   }
 
   overview() {

@@ -9,6 +9,8 @@ import { TownHall } from "./TownHall";
 import { Legend } from "./Legend";
 import { WalletHouse } from "./WalletHouse";
 import { FoundCard, Search, walletsSeen, type Found } from "./Search";
+import { WalkerCard } from "./WalkerCard";
+import { DegenBoard } from "./Degen";
 
 type Hover = { b: Building | null; v: Walker | null; x: number; y: number };
 
@@ -32,6 +34,7 @@ export default function Village() {
   const [walker,setWalker]=useState<Walker|null>(null);
   const [selected, setSelected] = useState<Building | null>(null);
   const [found, setFound] = useState<Found | null>(null);
+  const [degen, setDegen] = useState(false);
 
   const model = useMemo(() => (snap ? buildModel(snap.tokens) : null), [snap]);
 
@@ -164,6 +167,7 @@ export default function Village() {
           <button onClick={()=>{select(null); scene?.overview();}}>Village</button>
           <button disabled={!hot.length} onClick={()=>select(hot[0]!.id)}>Hottest</button>
           <button disabled={!ghosts.length} onClick={()=>select(ghosts[0]!.id)}>Ghost Town</button>
+          <button className="degen-btn" onClick={()=>{select(null); setFound(null); setDegen(true); scene?.flyToFrontier();}}>Degen Frontier</button>
           <a href="/replay">Replay</a>
           <a href="/almanac">Almanac</a>
         </nav>
@@ -172,14 +176,9 @@ export default function Village() {
       {error && <div className="loading error" role="alert">Couldn&apos;t load the village: {error}. Retrying every 45s.</div>}
       {model && <Legend districts={model.districts} />}
       {(hover.b || hover.v) && !selected?.id?.startsWith("__") && <Tooltip hover={hover} />}
-      {walker && <aside className="walker-card">
-        <button className="icon-btn" aria-label="Close villager" onClick={()=>setWalker(null)}>×</button>
-        <h2>{walker.kind==="you"?"Your villager":"Villager"}</h2>
-        <a href={"https://solscan.io/account/"+walker.wallet} target="_blank" rel="noreferrer">{walker.wallet}</a>
-        <p>Last sampled trade · {walker.kind==="you"?"unknown":walker.kind+" "+walker.symbol} · {walker.usd===null?"unknown":"$"+fmt(walker.usd)}</p>
-        <small>{walker.tradeAt ? new Date(walker.tradeAt).toLocaleString() : "unknown"}</small>
-        {walker.kind!=="you" && <button className="primary report" onClick={()=>void lookupWallet(walker.wallet)}>Full wallet report</button>}
-      </aside>}
+      {walker && model && <WalkerCard key={walker.wallet} walker={walker} snap={snap} buildings={model.buildings} onToken={(id)=>select(id)}
+        onClose={()=>setWalker(null)} onFullReport={(w)=>void lookupWallet(w)} />}
+      {degen && model && <DegenBoard buildings={model.buildings} onToken={(id)=>select(id)} onClose={()=>setDegen(false)} />}
       <TownHall key={selected?.id ?? "none"} building={selected} snap={snap} onClose={() => select(null)} districts={model?.districts ?? []}
         outOfRing={!!selected && !!layout?.buildings.find((p) => p.id === selected.id)?.ringFallback} />
     </div>
