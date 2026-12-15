@@ -10,8 +10,8 @@ import { makeNoise2D } from "./noise";
 import { rngFor } from "./rng";
 
 export type Vec2 = [number, number];
-export const RING_RADII = { plaza: 4, center: 17, middle: 41, frontier: 60 } as const;
-export const GHOST_RECT = { x0: 70, x1: 96, z0: -14, z1: 14 } as const;
+export const RING_RADII = { plaza: 3, center: 13, middle: 32, frontier: 47 } as const;
+export const GHOST_RECT = { x0: 55, x1: 77, z0: -12, z1: 12 } as const;
 const GAP = 0.35;
 const MIN_ANGLE = (2 * Math.PI) * 0.045;
 const WARP_AMP = 0.07; // radians
@@ -103,7 +103,25 @@ export function computeLayout(buildings: Building[], districts: District[], seed
   if (dt) shapes.push({ id: DOWNTOWN, name: dt.name, polygon: downtownPoly, label: [0, -RING_RADII.plaza - 2], a0: 0, a1: 2 * Math.PI, share: 0 });
 
   const placed: PlacedBuilding[] = [];
-  const collides = (x: number, z: number, f: number) => placed.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.footprint + f + GAP) ** 2);
+  // spatial hash: candidates only check buildings in nearby cells (max footprint ≈ 1.6)
+  const CELL = 4;
+  const cells = new Map<number, PlacedBuilding[]>();
+  const ck = (cx: number, cz: number) => (cx + 512) * 1024 + (cz + 512);
+  const add = (p: PlacedBuilding) => {
+    placed.push(p);
+    const k = ck(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
+    const c = cells.get(k);
+    if (c) c.push(p); else cells.set(k, [p]);
+  };
+  const collides = (x: number, z: number, f: number) => {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const c = cells.get(ck(cx + dx, cz + dz));
+      if (!c) continue;
+      for (const p of c) { const ddx = p.x - x, ddz = p.z - z, m = p.footprint + f + GAP; if (ddx * ddx + ddz * ddz < m * m) return true; }
+    }
+    return false;
+  };
   const ghostRect: Vec2[] = [[GHOST_RECT.x0, GHOST_RECT.z0], [GHOST_RECT.x1, GHOST_RECT.z0], [GHOST_RECT.x1, GHOST_RECT.z1], [GHOST_RECT.x0, GHOST_RECT.z1]];
 
   // big buildings first claim space; ties broken by address so order is stable
@@ -116,7 +134,7 @@ export function computeLayout(buildings: Building[], districts: District[], seed
         for (let k = 0; k < 300 && !done; k++) {
           const x = GHOST_RECT.x0 + f + rng() * (GHOST_RECT.x1 - GHOST_RECT.x0 - 2 * f);
           const z = GHOST_RECT.z0 + f + rng() * (GHOST_RECT.z1 - GHOST_RECT.z0 - 2 * f);
-          if (circleInPolygon(x, z, f, ghostRect) && !collides(x, z, f)) { placed.push({ id: b.id, x, z, footprint: f, district: GHOST_TOWN, ring: "ghost", ringFallback: false }); done = true; }
+          if (!collides(x, z, f) && circleInPolygon(x, z, f, ghostRect)) { add({ id: b.id, x, z, footprint: f, district: GHOST_TOWN, ring: "ghost", ringFallback: false }); done = true; }
         }
       }
       continue;
@@ -127,7 +145,7 @@ export function computeLayout(buildings: Building[], districts: District[], seed
           const r = Math.sqrt((RING_RADII.plaza + f) ** 2 + rng() * ((RING_RADII.center - f) ** 2 - (RING_RADII.plaza + f) ** 2));
           const a = rng() * Math.PI * 2;
           const x = Math.cos(a) * r, z = Math.sin(a) * r;
-          if (circleInPolygon(x, z, f, downtownPoly) && !collides(x, z, f)) { placed.push({ id: b.id, x, z, footprint: f, district: DOWNTOWN, ring: "center", ringFallback: false }); done = true; }
+          if (!collides(x, z, f) && circleInPolygon(x, z, f, downtownPoly)) { add({ id: b.id, x, z, footprint: f, district: DOWNTOWN, ring: "center", ringFallback: false }); done = true; }
         }
       }
       continue;
@@ -141,8 +159,8 @@ export function computeLayout(buildings: Building[], districts: District[], seed
         const lo = B(di, r), hi = B(di + 1, r);
         const a = lo + rng() * (hi - lo);
         const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        if (circleInPolygon(x, z, f, poly) && !collides(x, z, f)) {
-          placed.push({ id: b.id, x, z, footprint: f, district: b.district, ring: b.ring, ringFallback: r0 <= RING_RADII.center + f && r1 >= RING_RADII.frontier - f });
+        if (!collides(x, z, f) && circleInPolygon(x, z, f, poly)) {
+          add({ id: b.id, x, z, footprint: f, district: b.district, ring: b.ring, ringFallback: r0 <= RING_RADII.center + f && r1 >= RING_RADII.frontier - f });
           return true;
         }
       }

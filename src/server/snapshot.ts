@@ -9,18 +9,18 @@ import type { TokenInfoLite, TokenSnap, TradeLite, VillageSnapshot } from "@/sha
 /**
  * Builds the village snapshot every REFRESH_MS in the background.
  * Budget per refresh (≈ 45s):
- *   pool lists      ≤ 12 calls (trending×3, new×3, top×3, megafilter×3), TTL 40s
+ *   pool lists      ≤ 23 calls (trending×4, new×4, top×4, megafilter×11), TTL 40s
  *   token info      ≤ INFO_PER_REFRESH calls, TTL 30 min (fills progressively)
  *   trades          ≤ TRADES_PER_REFRESH calls, TTL 90s
- * Worst case ≈ 12 + 25 + 10 = 47 calls / 45s ≈ 63 rpm, well under the 300 rpm cap.
+ * Worst case ≈ 23 + 25 + 14 = 62 calls / 45s ≈ 83 rpm, well under the 300 rpm cap.
  */
 export const REFRESH_MS = 45_000;
 const LIST_TTL = 40_000;
 const INFO_TTL = 30 * 60_000;
 const TRADES_TTL = 90_000;
 const INFO_PER_REFRESH = 25;
-const INFO_FIRST_BUILD = 70;
-const TRADES_PER_REFRESH = 10;
+const INFO_FIRST_BUILD = 90;
+const TRADES_PER_REFRESH = 14;
 const MAX_TOKENS = 300;
 const N = NETWORK;
 
@@ -29,11 +29,14 @@ export const ATTRIBUTION = {
   url: "https://www.geckoterminal.com/?utm_source=solanatown&utm_medium=referral",
 };
 
+const pages = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const LISTS: Array<{ src: string; path: string }> = [
-  ...[1, 2, 3].map((p) => ({ src: "trending", path: `/onchain/networks/${N}/trending_pools?include=base_token,dex&page=${p}` })),
-  ...[1, 2, 3].map((p) => ({ src: "new", path: `/onchain/networks/${N}/new_pools?include=base_token,dex&page=${p}` })),
-  ...[1, 2, 3].map((p) => ({ src: "top", path: `/onchain/networks/${N}/pools?include=base_token,dex&page=${p}` })),
-  ...[1, 2, 3].map((p) => ({ src: "longtail", path: `/onchain/pools/megafilter?networks=${N}&sort=h6_trending&reserve_in_usd_min=5000&include=base_token&page=${p}` })),
+  ...pages(4).map((p) => ({ src: "trending", path: `/onchain/networks/${N}/trending_pools?include=base_token,dex&page=${p}` })),
+  ...pages(4).map((p) => ({ src: "new", path: `/onchain/networks/${N}/new_pools?include=base_token,dex&page=${p}` })),
+  ...pages(4).map((p) => ({ src: "top", path: `/onchain/networks/${N}/pools?include=base_token,dex&page=${p}` })),
+  ...pages(4).map((p) => ({ src: "longtail", path: `/onchain/pools/megafilter?networks=${N}&sort=h6_trending&reserve_in_usd_min=5000&include=base_token,dex&page=${p}` })),
+  ...pages(4).map((p) => ({ src: "frontier", path: `/onchain/pools/megafilter?networks=${N}&sort=h1_trending&pool_created_hour_max=24&reserve_in_usd_min=2000&include=base_token,dex&page=${p}` })),
+  ...pages(3).map((p) => ({ src: "established", path: `/onchain/pools/megafilter?networks=${N}&sort=h24_volume_usd_desc&reserve_in_usd_min=50000&pool_created_hour_min=168&include=base_token,dex&page=${p}` })),
 ];
 
 type State = { snap: VillageSnapshot | null; building: Promise<VillageSnapshot> | null; timer: ReturnType<typeof setInterval> | null; calls: number };

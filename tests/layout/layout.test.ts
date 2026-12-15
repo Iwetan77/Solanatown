@@ -33,7 +33,7 @@ describe("layout", () => {
     const L = computeLayout(m.buildings, m.districts);
     const poly = new Map(L.districts.map((d) => [d.id, d.polygon]));
     for (const p of L.buildings) {
-      if (p.district === "downtown") { expect(Math.hypot(p.x, p.z)).toBeLessThan(17); continue; }
+      if (p.district === "downtown") { expect(Math.hypot(p.x, p.z)).toBeLessThan(13); continue; }
       if (p.district === "ghost-town") {
         expect(p.x).toBeGreaterThan(L.ghostTown!.x0); expect(p.x).toBeLessThan(L.ghostTown!.x1);
         continue;
