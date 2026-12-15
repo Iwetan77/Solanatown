@@ -22,12 +22,12 @@ export type CohortMember = {
 
 /** Marks that are due (t0 + mark <= now) and not yet evaluated. */
 export function dueMarks(m: CohortMember, now: number): MarkId[] {
-  return MARKS.filter((k) => m.t0 + k.ms <= now && !m.results[k.id]).map((k) => k.id);
+  return MARKS.filter((k) => m.t0 + k.ms <= now && m.results[k.id]?.liq==null).map((k) => k.id);
 }
 
 export function evaluate(m: CohortMember, now: number, liq: number | null, floorUsd: number): CohortMember {
   const due = dueMarks(m, now);
-  if (!due.length) return m;
+  if (!due.length || liq===null) return m;
   const results = { ...m.results };
   for (const id of due) results[id] = { at: now, liq, alive: liq !== null && liq >= floorUsd };
   return { ...m, results };

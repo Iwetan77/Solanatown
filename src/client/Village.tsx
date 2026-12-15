@@ -130,6 +130,7 @@ export default function Village() {
           <button onClick={()=>{select(null); scene?.overview();}}>Village</button>
           <button disabled={!hot.length} onClick={()=>select(hot[0]!.id)}>Hottest</button>
           <button disabled={!ghosts.length} onClick={()=>select(ghosts[0]!.id)}>Ghost Town</button>
+          <a href="/replay">Replay</a>
           <a href="/almanac">Almanac</a>
         </nav>
       </>}

@@ -9,3 +9,12 @@ body:has(.edition) .site-footer {display:none}
 .edition .attribution {margin-top:22px}
 .edition.mini {font-size:14px;max-width:600px;padding:18px}
 .edition.mini h2 {font-size:21px}
+
+.scrub {display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--ink);padding:14px 0;border-bottom:2px solid var(--line)}
+.scrub input {flex:1;accent-color:#477434}
+.scrub output {font-size:13px}
+.lots {display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:10px;text-align:center}
+.lots div {display:grid;justify-items:center;padding:5px;background:#eee9b9;border-radius:10px}
+.lots b {max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lots small {font-size:11px}
+.edition small {font:600 13px var(--f-ui)}

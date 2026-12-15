@@ -3,7 +3,7 @@ import type { Observation } from "@/almanac/facts";
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
-import { evaluate, type CohortMember } from "@/history/cohort";
+import { dueMarks, evaluate, type CohortMember } from "@/history/cohort";
 import { GHOST } from "@/sim/config";
 import type { TokenSnap } from "@/shared/types";
 
@@ -31,6 +31,7 @@ class Recorder {
       create table if not exists samples (ts integer, address text, liq real, vol24 real, holders integer, primary key (ts, address));
       create table if not exists cohort (pool text primary key, token text, symbol text, launchpad text, t0 integer, seen_at integer, results text);
     `);
+    this.lastRecord=Number(this.meta("last_sample")??0);
     if (!this.meta("since")) this.setMeta("since", String(Date.now()));
   }
 
@@ -44,7 +45,7 @@ class Recorder {
   /** Update first-seen/peak on every snapshot (cheap), write a full sample every 5 minutes. */
   observe(tokens: TokenSnap[], now = Date.now()): void {
     const up = this.db.prepare(`insert into tokens(address,symbol,first_seen_at,first_liq,peak_liq) values(@a,@s,@t,@l,@l)
-      on conflict(address) do update set peak_liq = max(coalesce(peak_liq, 0), coalesce(excluded.peak_liq, 0))`);
+      on conflict(address) do update set peak_liq = coalesce(max(peak_liq,excluded.peak_liq),peak_liq,excluded.peak_liq)`);
     const sample = this.db.prepare("insert or ignore into samples(ts,address,liq,vol24,holders) values(?,?,?,?,?)");
     const doSample = now - this.lastRecord >= RECORD_EVERY_MS;
     this.db.transaction(() => {
@@ -58,7 +59,7 @@ class Recorder {
       }
     })();
     if (doSample) this.lastRecord = now;
-    this.updateCohort(tokens, now);
+
   }
 
   history(addresses: string[]): Map<string, { firstSeenAt: string; firstSeenLiq: number | null; peakLiq: number | null }> {
@@ -78,7 +79,7 @@ class Recorder {
   }
 
   /** Enroll pools younger than 24h at first sight; evaluate due marks with the liquidity seen now. */
-  private updateCohort(tokens: TokenSnap[], now: number): void {
+  updateCohort(tokens: TokenSnap[], now: number): void {
     const get = this.db.prepare("select * from cohort where pool=?");
     const put = this.db.prepare("insert or replace into cohort(pool,token,symbol,launchpad,t0,seen_at,results) values(?,?,?,?,?,?,?)");
     this.db.transaction(() => {
@@ -115,7 +116,7 @@ class Recorder {
 
   /** Members not in the current snapshot still need evaluation when due: liquidity unknown -> fetched by caller. */
   dueOutsideSnapshot(present: Set<string>, now: number): CohortMember[] {
-    return this.cohortMembers().filter((m) => !present.has(m.pool) && evaluate(m, now, null, 0) !== m);
+    return this.cohortMembers().filter((m) => !present.has(m.pool) && dueMarks(m,now).length>0);
   }
 
   evaluateMember(m: CohortMember, liq: number | null, now = Date.now()): void {

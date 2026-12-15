@@ -134,3 +134,5 @@ button:disabled {opacity:.6;cursor:not-allowed}
 
 .heat-icon {display:grid;place-items:center;width:29px;height:29px;padding:0;pointer-events:auto;cursor:pointer;background:#fff4c6;border:2px solid #a03618;box-shadow:0 2px 4px #5a260f69;border-radius:50%}
 .heat-icon:after {content:"";position:absolute;top:100%;border:5px solid transparent;border-top-color:#a03618}
+
+@media(max-width:490px){.topnav button,.topnav a {padding:3px 5px;font-size:11px}.topnav {max-width:100%;overflow-x:auto}}

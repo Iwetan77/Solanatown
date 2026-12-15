@@ -3,7 +3,7 @@ import {observeTown} from "@/almanac/facts";
 import { cg, CgError } from "./coingecko";
 import { NETWORK } from "./cgConfig";
 import { recorder } from "./recorder";
-import { num, PoolList, TokenInfo, TradeList } from "./schemas";
+import { num, PoolOne, PoolList, TokenInfo, TradeList } from "./schemas";
 import { infoToLite, poolToSnap } from "./transform";
 import type { TokenInfoLite, TokenSnap, TradeLite, VillageSnapshot } from "@/shared/types";
 
@@ -13,7 +13,7 @@ import type { TokenInfoLite, TokenSnap, TradeLite, VillageSnapshot } from "@/sha
  *   pool lists      ≤ 23 calls (trending×4, new×4, top×4, megafilter×11), TTL 40s
  *   token info      ≤ INFO_PER_REFRESH calls, TTL 30 min (fills progressively)
  *   trades          ≤ TRADES_PER_REFRESH calls, TTL 90s
- * Worst case ≈ 23 + 25 + 14 = 62 calls / 45s ≈ 83 rpm, well under the 300 rpm cap.
+ * Worst case ≈ 23 + 25 + 14 = 62 calls plus up to 10 cohort checks / 45s ≈ 96 rpm, well under the 300 rpm cap.
  */
 export const REFRESH_MS = 45_000;
 const LIST_TTL = 40_000;
@@ -80,10 +80,12 @@ async function build(first: boolean): Promise<VillageSnapshot> {
   }
 
   // one building per token: keep its deepest pool; merge source tags
+  const seenPools=new Map<string,TokenSnap>();
   const byToken = new Map<string, TokenSnap>();
   for (const { src, r } of lists) for (const p of r?.data ?? []) {
     const s = poolToSnap(p, meta, src, now, N);
     if (!s) continue;
+    seenPools.set(s.pool.address,s);
     const prev = byToken.get(s.address);
     if (!prev) { byToken.set(s.address, s); continue; }
     const srcs = [...new Set([...prev.sources, src])];
@@ -113,9 +115,20 @@ async function build(first: boolean): Promise<VillageSnapshot> {
   });
 
   const rec = recorder();
+  tokens=tokens.map(t=>({...t,info:infoCache.get(t.address)??null}));
   rec.observe(tokens, now);
+  rec.updateCohort([...seenPools.values()],now);
+  // Rotate through absent pools, including failed lookups, without starving later launches.
+  const due=rec.dueOutsideSnapshot(new Set(seenPools.keys()),now);
+  const offset=Number(rec.meta("due_cursor")??0)%Math.max(1,due.length);
+  const batch=[...due.slice(offset),...due.slice(0,offset)].slice(0,10);
+  rec.setMeta("due_cursor",String(offset+batch.length));
+  await pool(batch,3,async member=>{
+    const result=await counted(()=>cg().get(`/onchain/networks/${N}/pools/${member.pool}?include=base_token,dex`,PoolOne,40000));
+    if(result) rec.evaluateMember(member,num(result.data.attributes.reserve_in_usd),Date.now());
+  });
   const hist = rec.history(tokens.map((t) => t.address));
-  tokens = tokens.map((t) => ({ ...t, info: infoCache.get(t.address) ?? null, history: hist.get(t.address) ?? null }));
+  tokens = tokens.map((t) => ({ ...t, history: hist.get(t.address) ?? null }));
 
   const trades: Record<string, TradeLite[]> = {};
   for (const t of tokens) { const tr = tradeCache.get(t.address); if (tr) trades[t.address] = tr; }
