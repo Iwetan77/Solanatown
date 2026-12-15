@@ -97,3 +97,13 @@ describe("other mappings", () => {
     expect(raised.boarded).toBe(true);
   });
 });
+
+describe("implausible liquidity", () => {
+  it("sends a pool reporting more than any real Solana pool holds to Ghost Town, with the number in its reason", () => {
+    const g = ghostStatus(691_812_672_137, null);
+    expect(g.ghost).toBe(true);
+    expect(g.reason).toContain("691.81B");
+    expect(ghostStatus(1_999_000_000, null).ghost).toBe(false);
+  });
+});
+

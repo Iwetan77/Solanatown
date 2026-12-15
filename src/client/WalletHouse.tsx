@@ -5,6 +5,7 @@ import {StandardWalletAdapter} from "@solana/wallet-standard-wallet-adapter-base
 import {getWallets} from "@wallet-standard/app";
 import type {VillageScene} from "./scene";
 import type {TokenSnap} from "@/shared/types";
+import {money} from "@/sim/model";
 
 type Position={address:string;holdings:string[]|null;pnl:number|null};
 
@@ -88,7 +89,7 @@ export function WalletHouse({scene,tokens}:{scene:VillageScene|null;tokens:Token
     </div>}
     {address&&<div className="wallet-panel" data-testid="your-house">
       <strong>Your house · {address.slice(0,4)}…{address.slice(-4)}</strong>
-      <p>Total Solana PnL · {current?.pnl==null?"unknown":"$"+current.pnl.toLocaleString()}</p>
+      <p>Total Solana PnL · {current?.pnl==null?"unknown":money(current.pnl)}</p>
       {!current?"Checking balances…":!current.holdings?"Holdings unknown":!matches.length?"No reported holdings on this map":<span>Touring {matches.map(t=>t.symbol).join(", ")}</span>}
     </div>}
   </div>;

@@ -22,9 +22,9 @@ export function Legend({ districts }: { districts: District[] }) {
             <li><Swatch kind="board" /><span><b>Boarded door</b> mint or freeze authority still on, or honeypot flag</span></li>
             <li><Swatch kind="scaffold" /><span><b>Scaffolding</b> pool younger than {RINGS.frontierAgeHours}h</span></li>
             <li><Swatch kind="heat" /><span><b>Flame, ring &amp; embers</b> last-hour volume ≥{HEAT.hotRatio}× the token&apos;s own prior hourly rate and ≥${HEAT.minH1VolumeUsd}</span></li>
-            <li><Swatch kind="ghost" /><span><b>Ghost Town</b> liquidity under ${GHOST.liquidityFloorUsd.toLocaleString()} or down ≥{GHOST.collapseFraction * 100}% from our recorded peak</span></li>
-            <li><Swatch kind="buy" /><span><b>Warm walker</b> a wallet whose last trade was a buy, walking in</span></li>
-            <li><Swatch kind="sell" /><span><b>Cool walker</b> a wallet that sold, walking away; size = trade size</span></li>
+            <li><Swatch kind="ghost" /><span><b>Ghost Town</b> liquidity under ${GHOST.liquidityFloorUsd.toLocaleString()} or down ≥{GHOST.collapseFraction * 100}% from our recorded peak, or reporting more than ${GHOST.maxPlausibleLiquidityUsd / 1e9}B, which no real pool holds</span></li>
+            <li><Swatch kind="buy" /><span><b>Orange shirt</b> a wallet whose last trade was a buy, walking in</span></li>
+            <li><Swatch kind="sell" /><span><b>Blue shirt</b> a wallet that sold, walking away. Size = trade size. Skin and hair are decoration</span></li>
             <li><Swatch kind="rings" /><span><b>Rings</b> downtown: majors · middle: established · edge: launched &lt;24h</span></li>
           </ul>
           <p>A gold villager tours your reported holdings. A green home roof and gold pouch mark positive total PnL, red means negative and grey means zero or unknown.</p>

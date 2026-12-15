@@ -7,9 +7,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Building, District } from "@/sim/model";
-import { DOWNTOWN, GHOST_TOWN } from "@/sim/model";
+import { DOWNTOWN, GHOST_TOWN, money } from "@/sim/model";
 import type { Layout, PlacedBuilding } from "@/sim/layout";
-import { RING_RADII } from "@/sim/layout";
+import { RING_RADII, WORLD } from "@/sim/layout";
 import { landscape } from "./landscape";
 import { hashString } from "@/sim/rng";
 import { sizeForUsd, VillageSim, type V2 } from "@/sim/agents";
@@ -35,6 +35,16 @@ export type SceneEvents = {
 
 const SHAPES = 3;
 const DT = 1 / 60;
+/** Walkers are drawn larger than their trade-size bucket alone so they read at overview zoom. */
+const WALKER_SCALE = 1.5;
+/** Walkers within this distance of a selected house walk over to it. */
+const FOCUS_RADIUS = 34 * WORLD;
+/** ...plus this many of the nearest walkers wherever they are, so a remote house still draws a crowd. */
+const FOCUS_CROWD = 24;
+
+/** Widest corner of any house part (gable eave) at scale 1. Houses are drawn at footprint / this,
+ *  so a drawn house never reaches past the circle the layout reserved for it. */
+export const HOUSE_REACH = Math.hypot(.95,.925);
 
 function gable() {
   const tri = new THREE.Shape();
@@ -94,6 +104,11 @@ export class VillageScene {
   private hotList: Array<{ b: Building; p: PlacedBuilding; idx: number }> = [];
   private villagerMesh: THREE.InstancedMesh;
   private headMesh: THREE.InstancedMesh;
+  private hairMesh: THREE.InstancedMesh;
+  private limbMesh: THREE.InstancedMesh;
+  private shadowMesh: THREE.InstancedMesh;
+  /** per-walker walk phase and facing, kept by wallet so they survive list reordering */
+  private gait = new Map<string, { phase: number; heading: number; look: number }>();
   private pouchMesh: THREE.InstancedMesh;
   private selectionRing: THREE.Mesh;
   private emberPts: THREE.Points;
@@ -102,7 +117,7 @@ export class VillageScene {
   readonly soft = new ParticlePool(900, 12);
   readonly field = new FlowField(5);
   private emitters: Emitter[] = [];
-  readonly sim = new VillageSim({ seed: 7, max: 400, separation: 0.6 });
+  readonly sim = new VillageSim({ seed: 7, max: 400, separation: 0.85 });
   private byId = new Map<string, Pick>();
   private selected: string | null = null;
   private focusAnim: { from: THREE.Vector3; to: THREE.Vector3; camFrom: THREE.Vector3; camTo: THREE.Vector3; t: number } | null = null;
@@ -136,17 +151,17 @@ export class VillageScene {
     host.appendChild(this.labels.domElement);
 
     this.scene.background = new THREE.Color("#bce9f2");
-    this.scene.fog = new THREE.Fog("#caf0e0", 160, 258);
-    this.camera = new THREE.PerspectiveCamera(32, host.clientWidth / host.clientHeight, 1, 460);
-    this.camera.position.set(39, 92, 102);
+    this.scene.fog = new THREE.Fog("#caf0e0", 160 * WORLD, 258 * WORLD);
+    this.camera = new THREE.PerspectiveCamera(32, host.clientWidth / host.clientHeight, 1, 460 * WORLD);
+    this.camera.position.set(39 * WORLD, 92 * WORLD, 102 * WORLD);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(4, 0, -3);
+    this.controls.target.set(4 * WORLD, 0, -3 * WORLD);
     this.controls.addEventListener("change",()=>{this.labelsDirty=true;});
     this.controls.enableDamping = true;
     this.controls.minPolarAngle = 0.45;
     this.controls.maxPolarAngle = 1.08;
     this.controls.minDistance = 22;
-    this.controls.maxDistance = 198;
+    this.controls.maxDistance = 198 * WORLD;
     this.controls.screenSpacePanning = false;
 
     this.scene.add(new THREE.HemisphereLight("#fff8ef", "#ffe2cf", 1.76));
@@ -156,23 +171,54 @@ export class VillageScene {
     this.motion.add(sun.clone(),new THREE.HemisphereLight("#fff8ef","#ffe2cf",1.76));
     this.scene.add(this.dynamic);
 
-    const coat=mergeGeometries([
-      new THREE.BoxGeometry(.42,.41,.34).translate(0,.34,0),
-      new THREE.BoxGeometry(.55,.22,.27).translate(0,.38,0),
-      new THREE.BoxGeometry(.49,.14,.46).translate(0,.89,-.02)
-    ]);
-    this.villagerMesh = new THREE.InstancedMesh(coat,new THREE.MeshLambertMaterial(),400);
-    const face=mergeGeometries([
-      new THREE.BoxGeometry(.44,.35,.4).translate(0,.69,0),
-      ...[-.12,.12].map(x=>new THREE.BoxGeometry(.15,.14,.21).translate(x,.07,0))
-    ]);
-    this.headMesh=new THREE.InstancedMesh(face,new THREE.MeshLambertMaterial({color:"#ffca90"}),400);
-    this.headMesh.frustumCulled=false;
-    this.motion.add(this.headMesh);
-    this.villagerMesh.count = 0;
-    this.villagerMesh.frustumCulled = false;
-    this.villagerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(420 * 3), 3);
-    this.motion.add(this.villagerMesh);
+    // Walkers: chunky low-poly villagers. Shirt colour = last trade (data); skin and hair vary per wallet (decoration).
+    const tint = (g: THREE.BufferGeometry, k: number) => {
+      const n = g.getAttribute("position").count;
+      g.setAttribute("color", new THREE.Float32BufferAttribute(new Array(n * 3).fill(k), 3));
+      return g;
+    };
+    const tintRGB = (g: THREE.BufferGeometry, r: number, gg: number, b: number) => {
+      const n = g.getAttribute("position").count;
+      const a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gg; a[i * 3 + 2] = b; }
+      g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+      return g;
+    };
+    const flat = (g: THREE.BufferGeometry) => g.index ? g.toNonIndexed() : g;
+    // torso: rounded, tapered, with a darker belt band
+    const torso = new THREE.LatheGeometry([
+      new THREE.Vector2(0, .27), new THREE.Vector2(.19, .28), new THREE.Vector2(.235, .4),
+      new THREE.Vector2(.225, .56), new THREE.Vector2(.17, .65), new THREE.Vector2(0, .67),
+    ], 9);
+    const belt = new THREE.CylinderGeometry(.237, .232, .045, 9).translate(0, .335, 0);
+    this.villagerMesh = new THREE.InstancedMesh(
+      mergeGeometries([tint(flat(torso), 1), tint(flat(belt), .55)]),
+      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 400);
+    // head with eyes and blush baked in as vertex colours (multiplied by the skin tone)
+    this.headMesh = new THREE.InstancedMesh(mergeGeometries([
+      tint(flat(new THREE.IcosahedronGeometry(.19, 1)).translate(0, .85, 0), 1),
+      ...[-.068, .068].map((x) => tint(flat(new THREE.BoxGeometry(.038, .058, .03)).translate(x, .865, .172), .07)),
+      ...[-.11, .11].map((x) => tintRGB(flat(new THREE.CircleGeometry(.032, 6)).translate(x, .815, .168), 1, .62, .62)),
+    ]), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 400);
+    // hair: a cap tilted back, with a little fringe
+    this.hairMesh = new THREE.InstancedMesh(mergeGeometries([
+      flat(new THREE.SphereGeometry(.205, 9, 5, 0, Math.PI * 2, 0, Math.PI * .5)).rotateX(-.28).translate(0, .885, -.015),
+      flat(new THREE.BoxGeometry(.3, .06, .07)).rotateX(.25).translate(0, .99, .135),
+    ]), new THREE.MeshLambertMaterial({ flatShading: true }), 400);
+    // one limb geometry for arms and legs, pivoting at the top; the shoe end is darker
+    this.limbMesh = new THREE.InstancedMesh(mergeGeometries([
+      tint(flat(new THREE.CylinderGeometry(.062, .056, .27, 6)).translate(0, -.135, 0), 1),
+      tint(flat(new THREE.BoxGeometry(.11, .07, .15)).translate(0, -.275, .025), .42),
+    ]), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1600);
+    this.shadowMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(.27, 12).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: "#244a17", transparent: true, opacity: .26, depthWrite: false }), 400);
+    for (const m of [this.villagerMesh, this.headMesh, this.hairMesh, this.limbMesh, this.shadowMesh]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
+      this.motion.add(m);
+    }
+    this.shadowMesh.renderOrder = -1;
     this.pouchMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 4), new THREE.MeshBasicMaterial({ color: "#ffd66b" }), 420);
     this.pouchMesh.count = 0;
     this.pouchMesh.frustumCulled = false;
@@ -254,8 +300,9 @@ export class VillageScene {
         basis.updateMatrix();
         this.dummy.position.set(0,0,0);
         this.dummy.rotation.set(0,0,0);
-        this.dummy.scale.set(p.footprint,b.height,p.footprint);
-        const color=mount(b,p.footprint);
+        const w=p.footprint/HOUSE_REACH;
+        this.dummy.scale.set(w,b.height,w);
+        const color=mount(b,w);
         this.dummy.updateMatrix();
         mesh.setMatrixAt(i,basis.matrix.multiply(this.dummy.matrix));
         mesh.setColorAt(i,this.tmpColor.set(color));
@@ -371,7 +418,7 @@ export class VillageScene {
       if(!selected) this.select(null);
       else {
         this.selectionRing.position.set(selected.placed.x,.08,selected.placed.z);
-        this.sim.setFocus(this.selected,this.doorOf(selected),34);
+        this.sim.setFocus(this.selected,this.doorOf(selected),FOCUS_RADIUS,FOCUS_CROWD);
         this.events.onSelect(selected);
       }
     }
@@ -445,7 +492,7 @@ export class VillageScene {
     g.position.set(2.12,0,.45);
     const el=document.createElement("div");
     el.className="home-label";
-    el.textContent="Your house · PnL "+(pnl===null?"unknown":"$"+pnl.toLocaleString());
+    el.textContent="Your house · PnL "+(pnl===null?"unknown":money(pnl));
     el.title=wallet+" · "+(pnl??"unknown");
     const badge=new CSS2DObject(el);
     badge.position.y=4;
@@ -461,12 +508,14 @@ export class VillageScene {
   }
 
   overview() {
-    this.focusAnim={from:this.controls.target.clone(), to:new THREE.Vector3(4,0,-3), camFrom:this.camera.position.clone(), camTo:new THREE.Vector3(39,92,102),t:0};
+    this.focusAnim={from:this.controls.target.clone(), to:new THREE.Vector3(4*WORLD,0,-3*WORLD), camFrom:this.camera.position.clone(), camTo:new THREE.Vector3(39*WORLD,92*WORLD,102*WORLD),t:0};
   }
 
   select(id: string | null): void {
     this.labelsDirty=true;
+    this.following = null;
     this.events.onWalker(null);
+    this.onLeave();
     this.selected = id;
     const p = id ? this.byId.get(id) : undefined;
     if (!p) {
@@ -478,13 +527,32 @@ export class VillageScene {
     this.selectionRing.visible = true;
     this.selectionRing.position.set(p.placed.x, 0.08, p.placed.z);
     this.selectionRing.scale.setScalar(p.placed.footprint * 1.9);
-    this.sim.setFocus(id, this.doorOf(p), 34);
+    this.sim.setFocus(id, this.doorOf(p), FOCUS_RADIUS, FOCUS_CROWD);
     const to = new THREE.Vector3(p.placed.x, p.building.height * 0.4, p.placed.z);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     const dist = Math.min(44, Math.max(30, this.camera.position.distanceTo(this.controls.target) * 0.75));
-    if (this.host.clientWidth > 760) to.addScaledVector(new THREE.Vector3(dir.z,0,-dir.x).normalize(),dist*.14);
+    const right=new THREE.Vector3(dir.z,0,-dir.x).normalize();
+    if (this.host.clientWidth > 760) to.addScaledVector(right,dist*120/this.host.clientHeight);
+    else to.addScaledVector(new THREE.Vector3().crossVectors(dir,right),-dist*.13);
     this.focusAnim = { from: this.controls.target.clone(), to, camFrom: this.camera.position.clone(), camTo: to.clone().add(dir.multiplyScalar(dist)), t: 0 };
     this.events.onSelect(p);
+  }
+
+  /** Wallet search: fly to this wallet's walker and keep a ring under it. false if it isn't walking. */
+  private following: string | null = null;
+  focusWallet(wallet: string): boolean {
+    const v = this.sim.villagers.find((x) => x.wallet === wallet && x.kind !== "you");
+    if (!v) return false;
+    this.select(null);
+    this.following = v.id;
+    this.selectionRing.visible = true;
+    this.selectionRing.scale.setScalar(1.6);
+    const to = new THREE.Vector3(v.mover.pos.x, 0, v.mover.pos.z);
+    const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+    this.focusAnim = { from: this.controls.target.clone(), to, camFrom: this.camera.position.clone(), camTo: to.clone().add(dir.multiplyScalar(30)), t: 0 };
+    const { kind, usd, tradeAt, pnlPositive } = v;
+    this.events.onWalker({ wallet, kind, usd, tradeAt, pnlPositive, symbol: this.byId.get(v.building)?.building.symbol ?? "unknown" });
+    return true;
   }
 
   pick(id: string): Pick | undefined {
@@ -551,8 +619,16 @@ export class VillageScene {
     this.t += frameDt;
 
     // fixed-timestep agents
-    this.acc += frameDt;
-    while (this.acc >= DT) { this.sim.step(DT); this.acc -= DT; }
+    // At most 2 steps per frame, so a late frame never queues more simulation work (the spiral
+    // that makes frames later still). When behind, each step stretches up to 4×DT, so walkers keep
+    // real time down to 7.5 fps instead of slowing down.
+    this.acc = Math.min(this.acc + frameDt, 2 * 4 * DT);
+    const steps = Math.min(2, Math.ceil(this.acc / (4 * DT)), Math.floor(this.acc / DT));
+    if (steps > 0) {
+      const h = Math.min(this.acc / steps, 4 * DT);
+      for (let i = 0; i < steps; i++) this.sim.step(h);
+      this.acc -= steps * h;
+    }
 
     const agentsDone=performance.now();
     if (this.windTarget) this.field.steerBias(this.windTarget.angle, 0.004, this.windTarget.strength);
@@ -560,7 +636,12 @@ export class VillageScene {
     this.embers.step(frameDt, this.field, this.t);
     this.soft.step(frameDt, this.field, this.t);
     this.syncPoints();
-    this.syncVillagers();
+    this.syncVillagers(frameDt);
+    if (this.following) {
+      const v = this.sim.get(this.following);
+      if (v) this.selectionRing.position.set(v.mover.pos.x, 0.08, v.mover.pos.z);
+      else { this.following = null; this.selectionRing.visible = false; }
+    }
     this.syncRings();
 
     const animationDone=performance.now();
@@ -632,34 +713,98 @@ export class VillageScene {
   private buyColor = new THREE.Color("#ff6727");
   private sellColor = new THREE.Color("#238ad3");
   private youColor = new THREE.Color("#fff1a8");
-  private syncVillagers(): void {
+  private static SKIN = ["#ffdcb8", "#f4c389", "#e2a574", "#c68642", "#8d5a3b", "#ffe7cf"].map((h) => new THREE.Color(h));
+  private static HAIR = ["#2b1b12", "#5a3825", "#9a6129", "#e8c26a", "#b8432d", "#8f8f8f", "#3b2a5a"].map((h) => new THREE.Color(h));
+  private static PANTS = ["#3d4f7a", "#4d3b2c", "#34503f", "#5b4a6b", "#5f5a52"].map((h) => new THREE.Color(h));
+  private base = new THREE.Matrix4();
+  private local = new THREE.Matrix4();
+  private out = new THREE.Matrix4();
+  private quat = new THREE.Quaternion();
+  private upAxis = new THREE.Vector3(0, 1, 0);
+  private vPos = new THREE.Vector3();
+  private vScale = new THREE.Vector3();
+  private shirt = new THREE.Color();
+  /** which walker (and trade side) each instance slot was last coloured for */
+  private colorKey: string[] = [];
+  private syncVillagers(dt = 1 / 60): void {
     const vs = this.sim.villagers;
     let pouches = 0;
+    let colorsDirty = false;
+    const live = new Set<string>();
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i]!;
-      const s = v.size;
-      this.dummy.position.set(v.mover.pos.x, 0.02 + Math.abs(Math.sin(this.t * 9 + i)) * 0.06 * Math.min(1, v.mover.speed()), v.mover.pos.z);
-      this.dummy.rotation.set(0, Math.atan2(v.mover.vel.x, v.mover.vel.z), 0);
-      this.dummy.scale.set(s, s, s);
-      this.dummy.updateMatrix();
-      this.headMesh.setMatrixAt(i,this.dummy.matrix);
-      this.villagerMesh.setMatrixAt(i, this.dummy.matrix);
-      this.villagerMesh.setColorAt(i, v.kind === "you" ? this.youColor : v.kind === "buy" ? this.buyColor : this.sellColor);
+      live.add(v.id);
+      const s = v.size * WALKER_SCALE;
+      const speed = v.mover.speed();
+      let g = this.gait.get(v.id);
+      if (!g) { const h = hashString(v.id); g = { phase: (h % 628) / 100, heading: (h % 360) * Math.PI / 180, look: h }; this.gait.set(v.id, g); }
+      // stride follows distance walked; facing only updates while moving (no spinning in place)
+      g.phase += speed * dt * 7.5;
+      if (speed > .15) {
+        const want = Math.atan2(v.mover.vel.x, v.mover.vel.z);
+        let d = want - g.heading;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        g.heading += d * Math.min(1, dt * 10);
+      }
+      const amp = Math.min(1, speed / 1.4);
+      const swing = Math.sin(g.phase) * .75 * amp;
+      const bob = Math.abs(Math.cos(g.phase)) * .05 * amp * s;
+      this.quat.setFromAxisAngle(this.upAxis, g.heading);
+      this.base.compose(this.vPos.set(v.mover.pos.x, bob, v.mover.pos.z), this.quat, this.vScale.set(s, s, s));
+
+      this.villagerMesh.setMatrixAt(i, this.base);
+      this.headMesh.setMatrixAt(i, this.base);
+      this.hairMesh.setMatrixAt(i, this.base);
+      this.shirt.copy(v.kind === "you" ? this.youColor : v.kind === "buy" ? this.buyColor : this.sellColor);
+      const look = g.look;
+      const pants = VillageScene.PANTS[(look >>> 6) % 5]!;
+      const key = v.id + v.kind;
+      const recolor = this.colorKey[i] !== key;
+      if (recolor) {
+        this.colorKey[i] = key;
+        colorsDirty = true;
+        this.villagerMesh.setColorAt(i, this.shirt);
+        this.headMesh.setColorAt(i, VillageScene.SKIN[look % 6]!);
+        this.hairMesh.setColorAt(i, VillageScene.HAIR[(look >>> 3) % 7]!);
+      }
+      // limbs: legs (pants) swing opposite to arms (sleeves); arms angle slightly outward
+      const limbs: Array<[number, number, number, number, number, THREE.Color]> = [
+        [-.09, .3, 0, swing, 0, pants], [.09, .3, 0, -swing, 0, pants],
+        [-.245, .6, 0, -swing * .8, -.18, this.shirt], [.245, .6, 0, swing * .8, .18, this.shirt],
+      ];
+      for (let k = 0; k < 4; k++) {
+        const [x, y, z, rx, rz, col] = limbs[k]!;
+        this.local.makeRotationFromEuler(this.euler.set(rx, 0, rz));
+        this.local.setPosition(x, y, z);
+        this.out.multiplyMatrices(this.base, this.local);
+        this.limbMesh.setMatrixAt(i * 4 + k, this.out);
+        if (recolor) this.limbMesh.setColorAt(i * 4 + k, col);
+      }
+      this.base.compose(this.vPos.set(v.mover.pos.x, .03, v.mover.pos.z), this.quat.identity(), this.vScale.set(s, 1, s));
+      this.shadowMesh.setMatrixAt(i, this.base);
       if (v.pnlPositive) {
-        this.dummy.position.y += 0.55 * s;
+        this.dummy.position.set(v.mover.pos.x, bob + 1.15 * s, v.mover.pos.z);
+        this.dummy.rotation.set(0, 0, 0);
         this.dummy.scale.setScalar(s);
         this.dummy.updateMatrix();
         this.pouchMesh.setMatrixAt(pouches++, this.dummy.matrix);
       }
     }
-    this.headMesh.count = this.villagerMesh.count = vs.length;
-    this.headMesh.instanceMatrix.needsUpdate=true;
-    this.villagerMesh.boundingSphere=this.headMesh.boundingSphere=null;
-    this.villagerMesh.instanceMatrix.needsUpdate = true;
-    if (this.villagerMesh.instanceColor) this.villagerMesh.instanceColor.needsUpdate = true;
+    if (this.gait.size > vs.length + 64) for (const id of this.gait.keys()) if (!live.has(id)) this.gait.delete(id);
+    for (const m of [this.villagerMesh, this.headMesh, this.hairMesh, this.shadowMesh]) {
+      m.count = vs.length;
+      m.boundingSphere = null;
+      m.instanceMatrix.needsUpdate = true;
+      if (colorsDirty && m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+    this.limbMesh.count = vs.length * 4;
+    this.limbMesh.instanceMatrix.needsUpdate = true;
+    if (colorsDirty && this.limbMesh.instanceColor) this.limbMesh.instanceColor.needsUpdate = true;
     this.pouchMesh.count = pouches;
     this.pouchMesh.instanceMatrix.needsUpdate = true;
   }
+  private euler = new THREE.Euler();
+
 
   private syncRings(): void {
     const m = this.ringMesh;

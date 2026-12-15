@@ -10,9 +10,12 @@ import { makeNoise2D } from "./noise";
 import { rngFor } from "./rng";
 
 export type Vec2 = [number, number];
-export const RING_RADII = { plaza: 3, center: 13, middle: 32, frontier: 47 } as const;
-export const GHOST_RECT = { x0: 55, x1: 77, z0: -12, z1: 12 } as const;
-const GAP = 0.35;
+/** World scale: every ring, Ghost Town and the scenery around them are sized in base units × WORLD. */
+export const WORLD = 1.45;
+export const RING_RADII = { plaza: 3 * WORLD, center: 13 * WORLD, middle: 32 * WORLD, frontier: 47 * WORLD } as const;
+export const GHOST_RECT = { x0: 55 * WORLD, x1: 77 * WORLD, z0: -12 * WORLD, z1: 12 * WORLD } as const;
+/** Clear ground between neighbouring houses, so walkers stay visible between them. */
+const GAP = 1.1;
 const MIN_ANGLE = (2 * Math.PI) * 0.045;
 const WARP_AMP = 0.07; // radians
 
@@ -70,9 +73,21 @@ function circleInPolygon(x: number, z: number, r: number, poly: Vec2[]): boolean
   return true;
 }
 
-export function computeLayout(buildings: Building[], districts: District[], seed = 7): Layout {
+export type PreviousSpots = ReadonlyMap<string, { x: number; z: number; district: string }>;
+
+/**
+ * @param previous where each house stood in the last layout. A house keeps that spot while it is
+ *   still valid (same district, inside its sector and ring band, no overlap), so a refresh doesn't
+ *   reshuffle the town. Only new or displaced houses get a fresh seeded spot.
+ */
+export function computeLayout(buildings: Building[], districts: District[], seed = 7, previous?: PreviousSpots): Layout {
   const live = districts.filter((d) => d.id !== GHOST_TOWN && d.id !== DOWNTOWN).sort((a, b) => districtOrder(a).localeCompare(districtOrder(b)));
-  const raw = live.map((d) => Math.max(MIN_ANGLE, d.share * 2 * Math.PI));
+  // A sector is at least as wide as the room its own houses need (random packing fills ~30% of
+  // an area), so a district with many low-volume tokens is never crowded out of the map.
+  const need = new Map<string, number>();
+  for (const b of buildings) if (!b.ghost) need.set(b.district, (need.get(b.district) ?? 0) + Math.PI * (b.footprint + GAP / 2) ** 2 / 0.3);
+  const bandArea = (RING_RADII.frontier ** 2 - RING_RADII.center ** 2) / 2;
+  const raw = live.map((d) => Math.max(MIN_ANGLE, d.share * 2 * Math.PI, (need.get(d.id) ?? 0) / bandArea));
   const scale = (2 * Math.PI) / (raw.reduce((s, a) => s + a, 0) || 1);
   const widths = raw.map((a) => a * scale);
   const starts: number[] = [];
@@ -126,7 +141,34 @@ export function computeLayout(buildings: Building[], districts: District[], seed
 
   // big buildings first claim space; ties broken by address so order is stable
   const order = [...buildings].sort((a, b) => b.footprint - a.footprint || (a.id < b.id ? -1 : 1));
+
+  // Pass 1: houses that were already on the map keep their spot if it is still valid.
+  const kept = new Set<string>();
+  if (previous) for (const b of order) {
+    const prev = previous.get(b.id);
+    const district = b.ghost ? GHOST_TOWN : b.district;
+    if (!prev || prev.district !== district) continue;
+    const di = idx.get(district);
+    const poly = b.ghost ? ghostRect : district === DOWNTOWN ? downtownPoly : di === undefined ? null : shapes[di]!.polygon;
+    if (!poly) continue;
+    const ring: Building["ring"] = b.ghost ? "ghost" : district === DOWNTOWN ? "center" : b.ring;
+    if (!b.ghost && district !== DOWNTOWN) {
+      const [r0, r1] = RING_BAND[ring === "frontier" ? "frontier" : "middle"];
+      const r = Math.hypot(prev.x, prev.z);
+      if (r < r0 || r > r1) continue; // e.g. aged out of the frontier: move to the right band
+    }
+    for (let f = b.footprint; f > 0.2; f *= 0.75) {
+      if (!collides(prev.x, prev.z, f) && circleInPolygon(prev.x, prev.z, f, poly)) {
+        add({ id: b.id, x: prev.x, z: prev.z, footprint: f, district, ring, ringFallback: false });
+        kept.add(b.id);
+        break;
+      }
+    }
+  }
+
+  // Pass 2: everyone else gets a seeded spot.
   for (const b of order) {
+    if (kept.has(b.id)) continue;
     const rng = rngFor(b.id, seed);
     let done = false;
     if (b.ghost) {
@@ -170,6 +212,7 @@ export function computeLayout(buildings: Building[], districts: District[], seed
     for (let f = b.footprint; !done && f > 0.2; f *= 0.75) {
       done = tryBand(r0 + f, r1 - f, f, 250) || tryBand(RING_RADII.center + f, RING_RADII.frontier - f, f, 250);
     }
+    for (let f = 0.25; !done && f > 0.05; f *= 0.75) done = tryBand(RING_RADII.center + f, RING_RADII.frontier - f, f, 2000);
   }
 
   const roads: Vec2[][] = [];

@@ -83,6 +83,7 @@ export function isHot(ratio: number | null, h1: number | null): boolean {
 
 export function ghostStatus(liq: number | null, peak: number | null): { ghost: boolean; reason: string | null } {
   if (liq === null) return { ghost: false, reason: null }; // unknown is not dead
+  if (liq > GHOST.maxPlausibleLiquidityUsd) return { ghost: true, reason: `reported liquidity $${fmt(liq)} is more than any real Solana pool holds, so it can't be verified` };
   if (liq < GHOST.liquidityFloorUsd) return { ghost: true, reason: `liquidity $${fmt(liq)} is below the $${fmt(GHOST.liquidityFloorUsd)} floor` };
   // compare the drop fraction directly: peak * (1 - 0.8) is 19999.999… in floating point
   if (peak !== null && peak >= GHOST.minPeakForCollapseUsd && (peak - liq) / peak >= GHOST.collapseFraction - 1e-12) {
@@ -211,4 +212,10 @@ export function fmt(n: number): string {
   if (a >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
   if (a >= 1) return n.toFixed(0);
   return n.toPrecision(2);
+}
+
+/** Signed USD for PnL: cents below $1,000 (a $7.25 PnL must not read as $7), compact above. */
+export function money(n: number): string {
+  const a = Math.abs(n);
+  return (n < 0 ? "−$" : "$") + (a < 1000 ? a.toFixed(2) : fmt(a));
 }

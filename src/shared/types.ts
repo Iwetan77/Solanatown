@@ -51,3 +51,27 @@ export type VillageSnapshot = {
   coverage: { tokensWithInfo: number; tokensTotal: number };
   attribution: { text: string; url: string };
 };
+
+export type WalletReport = {
+  address: string;
+  totalValueUsd: number | null;
+  /** mints with a positive Solana balance; null when balances are unknown */
+  holdings: string[] | null;
+  positions: Array<{ address: string; symbol: string; name: string; valueUsd: number | null }> | null;
+  realizedPnlUsd: number | null;
+  unrealizedPnlUsd: number | null;
+  pnl: number | null;
+  bestTrades: Array<{ address: string; symbol: string; realizedUsd: number }>;
+  worstTrades: Array<{ address: string; symbol: string; realizedUsd: number }>;
+};
+
+export type TokenLookup = {
+  address: string; name: string; symbol: string;
+  priceUsd: number | null; fdvUsd: number | null; marketCapUsd: number | null;
+  liquidityUsd: number | null; volumeH24: number | null; topPool: string | null;
+};
+
+export type LookupResult =
+  | { kind: "token"; token: TokenLookup }
+  | { kind: "wallet"; wallet: WalletReport }
+  | { kind: "unknown"; address: string };

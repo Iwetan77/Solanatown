@@ -29,7 +29,7 @@ export default function Replay(){
   const rows=data.series.map(s=>({...s,value:frame(s.candles,end)}));
   const active=playing&&hour<HOURS;
   return <>
-    <h1>Price/volume replay <small>7 days · n={rows.length}</small></h1>
+    <h1>Price/volume replay <small className="visually-hidden">7 days · n={rows.length}</small></h1>
     <p data-history="replay">7 days · n={rows.length} current long-tail pools by 24h volume at {data.sampledAt} · {rows.filter(r=>r.value).length} with this hour&apos;s candle.</p>
     <p>Height and roof color show the change from each pool&apos;s first observed open. Green is up, red is down. A flame marks at least 3× mean volume over up to 23 previous candles within a day, with at least $2,000 this hour. Grey means unknown.</p>
     <div className="scrub">

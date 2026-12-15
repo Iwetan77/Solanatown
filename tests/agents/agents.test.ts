@@ -83,4 +83,29 @@ describe("village sim", () => {
     for (let s = 0; s < 900; s++) sim.step(DT);
     expect(sim.countNear({ x: 0, z: 0 }, 6)).toBeGreaterThan(before + 20);
   });
+
+  it("focus calls the house's own traders and the nearest crowd even from beyond the radius", () => {
+    const sim = new VillageSim({ seed: 3 });
+    // 40 walkers homed 60-70 units away, well outside a radius of 10; 5 of them traded house B
+    for (let i = 0; i < 40; i++) sim.upsert({ id: `w${i}`, wallet: `w${i}`, kind: "buy", usd: 1, size: 1, pnlPositive: null,
+      building: i < 5 ? "B" : `X${i}`, home: { x: 60 + (i % 8) * 1.3, z: (i % 5) * 2 }, exit: { x: 90, z: 0 } });
+    for (let s = 0; s < 300; s++) sim.step(DT);
+    sim.setFocus("B", { x: 0, z: 0 }, 10, 12);
+    for (let s = 0; s < 60 * 30; s++) sim.step(DT);
+    expect(sim.countNear({ x: 0, z: 0 }, 6)).toBeGreaterThanOrEqual(12);
+    const own = ["w0", "w1", "w2", "w3", "w4"].map((id) => sim.get(id)!);
+    for (const v of own) expect(Math.hypot(v.mover.pos.x, v.mover.pos.z)).toBeLessThan(8);
+  });
+
+  it("a called crowd gets out of a dense hub of other walkers quickly", () => {
+    // Live shape: ~100 walkers packed round one busy house; the selected house is 60 units away.
+    const sim = new VillageSim({ seed: 4, separation: 0.85 });
+    for (let i = 0; i < 120; i++) sim.upsert({ id: `h${i}`, wallet: `h${i}`, kind: i % 4 ? "buy" : "sell", usd: 1, size: 1, pnlPositive: null,
+      building: "HUB", home: { x: 60, z: 0 }, exit: { x: 90, z: 0 } });
+    for (let s = 0; s < 600; s++) sim.step(DT);
+    sim.setFocus("B", { x: 0, z: 0 }, 10, 24);
+    for (let s = 0; s < 60 * 8; s++) sim.step(DT);
+    expect(sim.countNear({ x: 0, z: 0 }, 6)).toBeGreaterThanOrEqual(8); // the e2e gate, with 8 s instead of 10
+  });
 });
+

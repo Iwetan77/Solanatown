@@ -63,8 +63,8 @@ export function TownHall({ building, snap, onClose, districts }: { building: Bui
   const district = districts.find((d) => d.id === b.district);
 
   const copyCA = async () => {
-    try { await navigator.clipboard.writeText(b.id); setCopied("Address copied"); } catch { setCopied("Copy blocked by the browser"); }
-    (window as unknown as { __lastCopied?: string }).__lastCopied = b.id;
+    try { await navigator.clipboard.writeText(b.id); (window as unknown as { __lastCopied?: string }).__lastCopied = b.id; setCopied("Address copied"); } catch { setCopied("Copy blocked by the browser"); }
+
   };
   const makeShare = async () => {
     const input=verdictInputFor(b,detail,snap);

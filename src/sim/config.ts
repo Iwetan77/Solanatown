@@ -10,6 +10,8 @@ export const GHOST = {
   collapseFraction: 0.8,
   /** Ignore collapse vs peak when the peak itself was tiny (noise between two dust values). */
   minPeakForCollapseUsd: 5_000,
+  /** No real Solana pool holds this much; a larger reported reserve comes from self-priced pairs. */
+  maxPlausibleLiquidityUsd: 2_000_000_000,
 } as const;
 
 export const RINGS = {

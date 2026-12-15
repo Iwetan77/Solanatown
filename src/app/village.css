@@ -1,5 +1,5 @@
 .village-root { position: fixed; inset: 0; overflow: hidden; }
-.village-canvas { position: absolute; inset: 0; }
+.village-canvas { position: absolute; inset: 0; z-index: 0; } /* own stacking context: per-label z-indexes stay under the panels */
 .village-canvas canvas { display: block; touch-action: none; }
 
 .topbar,.topnav,.totals,.totals>div {display:flex;align-items:center}
@@ -143,3 +143,61 @@ button:disabled {opacity:.6;cursor:not-allowed}
 .wallet-panel button {margin:4px}
 .home-label {background:#ffe895;border:2px solid #68351f;padding:5px 9px;border-radius:10px;font-weight:800;pointer-events:auto;white-space:nowrap}
 @media(max-width:980px){.wallet-panel{top:115px}}
+.village-root:has(.townhall) :is(.wallet,.statusline) {display:none}
+@media(min-width:761px) {
+  .village-root:has(.townhall) .topnav {left:calc(50% - 211px)}
+  .village-root:has(.townhall) .topbar {right:448px}
+  .village-root:has(.townhall) .totals>div {padding:0 10px}
+}
+@media(min-width:761px) and (max-width:1160px) {
+  .village-root:has(.townhall) .totals {display:none}
+  .village-root:has(.townhall) .topnav {max-width:calc(100vw - 465px);overflow:auto}
+}
+@media(max-width:760px) {
+  .village-root:has(.townhall) :is(.topnav,.legend) {display:none}
+  .village-root:has(.townhall) .topbar {justify-content:center}
+}
+
+/* Search: token symbol, contract address or wallet */
+.search {position:absolute;z-index:4;left:18px;top:94px;width:min(340px,calc(100vw - 36px));display:flex;align-items:center;gap:8px;padding:0 12px;
+  background:linear-gradient(#fff6d9,#ffedc3);border:var(--rim);border-radius:14px;box-shadow:var(--shadow);color:var(--paper-3)}
+.search input {flex:1;min-width:0;height:42px;border:0;background:none;outline:none;color:var(--paper);font:700 15px var(--f-ui)}
+.search input::placeholder {color:var(--paper-3);opacity:.75}
+.search:focus-within {outline:3px solid #ffc149;outline-offset:1px}
+.search-options {position:absolute;left:-3px;right:-3px;top:calc(100% + 8px);margin:0;padding:6px;list-style:none;max-height:min(420px,60vh);overflow:auto;
+  background:var(--ink);border:var(--rim);border-radius:14px;box-shadow:var(--shadow)}
+.search-options li {display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;padding:7px 10px;border-radius:9px;cursor:pointer}
+.search-options li b {font:600 15px var(--f-display);color:var(--paper)}
+.search-options li span {color:var(--paper-2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:center}
+.search-options li em {grid-column:1/-1;font-style:normal;font-size:12px;color:var(--paper-3)}
+.search-options li.active {background:#ffd98a}
+.search-options li.empty {display:block;cursor:default;color:var(--paper-3);font-size:12.5px}
+.legend {top:150px}
+
+.found-card {position:absolute;z-index:3;left:18px;top:150px;width:min(340px,calc(100vw - 36px));max-height:calc(100dvh - 290px);overflow:auto;padding:14px 16px;
+  background:linear-gradient(#fff6d9,#ffedc3);border:var(--rim);border-radius:17px;box-shadow:var(--shadow);overflow-wrap:anywhere}
+.found-card .icon-btn {float:right}
+.found-card h2 {font:600 21px var(--f-display);margin:0 0 4px}
+.found-card h2 small {font:600 13px var(--f-ui);color:var(--paper-3)}
+.found-card h3 {font:600 14px var(--f-display);margin:12px 0 5px}
+.found-links {display:flex;gap:12px;align-items:center;margin:0 0 8px}
+.found-links a,.linkish {color:var(--lamp);font-weight:800;background:none;border:0;padding:0;cursor:pointer;font-size:13px;text-decoration:underline}
+.found-stats {display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0}
+.found-stats dt {color:var(--paper-3);font-size:12.5px}
+.found-stats dd {margin:0;text-align:right;font-weight:800}
+.found-card .up {color:var(--good)} .found-card .down {color:var(--bad)}
+.found-list {list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.found-list li {display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px dashed var(--line);padding:2px 0}
+.chips {display:flex;flex-wrap:wrap;gap:6px}
+.chips button {border:2px solid #85481f;border-radius:20px;padding:3px 10px;background:#ffdf86;font:700 12.5px var(--f-ui);color:var(--paper);cursor:pointer}
+.found-card .note {color:var(--paper-3);font-size:12px;margin:10px 0 0}
+.found-card .walking {background:#ffe3a3;border-radius:10px;padding:8px 10px;font-size:13px}
+.found-card button.primary {margin-top:8px}
+.walker-card .report {float:none;margin-top:10px}
+.village-root:has(.found-card) .legend {display:none}
+@media (max-width:760px) {
+  .search {top:68px;left:8px;width:calc(100vw - 16px)}
+  .legend {top:122px}
+  .found-card {top:122px;left:8px;width:calc(100vw - 16px);max-height:42dvh}
+  .village-root:has(.townhall) :is(.search,.found-card) {display:none}
+}

@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { mulberry32 } from "@/sim/rng";
 import { makeNoise2D } from "@/sim/noise";
-import type { Layout } from "@/sim/layout";
+import { WORLD as K, type Layout } from "@/sim/layout";
 import type { Building, District } from "@/sim/model";
 
+// Scenery is designed in base units; world = base × K (the same factor the layout uses).
 const river = (x: number) => -50 + Math.sin(x / 7) * 3 - 0.009 * Math.max(0, x - 22) ** 2 + 0.009 * Math.min(0, x + 20) ** 2;
 const lake = (x: number, z: number) => Math.hypot((x + 48) / 15, (z + 27) / 11);
 const hill = makeNoise2D(21);
-const elevation = (x: number, z: number) => {
+const elevation = (wx: number, wz: number) => {
+  const x = wx / K, z = wz / K;
   const edge = x > 48 && x < 82 && Math.abs(z) < 17 ? 0 : THREE.MathUtils.smoothstep(Math.hypot(x, z), 50, 94);
   return -0.025 + edge * (6 + 5 * hill(x / 22, z / 22));
 };
@@ -15,23 +17,23 @@ const elevation = (x: number, z: number) => {
 export function landscape() {
   const group = new THREE.Group();
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 2048;
+  canvas.width = canvas.height = 2560;
   const ctx = canvas.getContext("2d",{willReadFrequently:true})!;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 1;
-  const geo = new THREE.PlaneGeometry(192, 192, 72, 72).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(192 * K, 192 * K, 96, 96).rotateX(-Math.PI / 2);
   const pos = geo.getAttribute("position");
   for (let i = 0; i < pos.count; i++) pos.setY(i, elevation(pos.getX(i),pos.getZ(i)));
   geo.computeVertexNormals();
   group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map:tex})));
   const rand = mulberry32(42);
   const trees: [number,number,number][] = [];
-  for (let i=0; i<2800; i++) {
+  for (let i=0; i<3600; i++) {
     const a=rand()*Math.PI*2, r=49+rand()*36;
     const x=Math.cos(a)*r, z=Math.sin(a)*r;
     if (x>46 && Math.abs(z)<16 || Math.abs(z-river(x))<4 || lake(x,z)<1.12) continue;
-    trees.push([x,z,0.65+rand()*1.05]);
+    trees.push([x*K,z*K,(0.65+rand()*1.05)*1.25]);
   }
   const dummy = new THREE.Object3D();
   const wood = new THREE.MeshLambertMaterial({flatShading:true});
@@ -52,28 +54,33 @@ export function landscape() {
   grove(new THREE.ConeGeometry(.97,2.45,6),3,["#459940","#6bab35","#298968","#85bd36"]);
 
   // The campfire marks the center of the majors' plaza.
+  const fire=new THREE.Group(); fire.scale.setScalar(1.4); group.add(fire);
   for(let i=0;i<10;i++){
     const a=i*Math.PI/5;
     const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.34),new THREE.MeshLambertMaterial({color:"#968779",flatShading:true}));
     stone.position.set(Math.cos(a)*1.16,.12,Math.sin(a)*1.16);
-    group.add(stone);
+    fire.add(stone);
   }
   for(let i=0;i<3;i++){
     const log=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,2,6),new THREE.MeshLambertMaterial({color:"#7d4225"}));
     log.rotation.set(0,i*2,Math.PI/2);
     log.position.y=.24+i*.12;
-    group.add(log);
+    fire.add(log);
     const flame=new THREE.Mesh(new THREE.ConeGeometry(.7-i*.12,2-i*.45,6),new THREE.MeshBasicMaterial({color:["#f94718","#ff911c","#ffe477"][i]!}));
     flame.position.set(i*.18,1.36-i*.23,i*.23);
     flame.rotation.z=.18-i*.2;
-    group.add(flame);
+    fire.add(flame);
   }
 
   function paint(layout:Layout, districts:District[], byId:Map<string,{building:Building}>) {
     const rng=mulberry32(81);
-    ctx.setTransform(2048/192,0,0,2048/192,1024,1024);
+    const px=canvas.width/(192*K), half=canvas.width/2;
+    const world=()=>ctx.setTransform(px,0,0,px,half,half);      // layout coordinates
+    const base=()=>ctx.setTransform(px*K,0,0,px*K,half,half);   // scenery coordinates
+    base();
     ctx.fillStyle="#90c958";
     ctx.fillRect(-96,-96,192,192);
+    world();
     const oval=(x:number,z:number,w:number,h:number,color:string)=>{
       ctx.fillStyle=color;
       ctx.beginPath(); ctx.ellipse(x,z,w,h,0,0,2*Math.PI); ctx.fill();
@@ -85,6 +92,7 @@ export function landscape() {
       ctx.fillStyle=["#add659","#9bd366","#87c954","#b6d85f","#99cd48","#a7d868"][districts.findIndex(v=>v.id===d.id)%6]!;
       ctx.fill();
     }
+    base();
     if(layout.ghostTown) {
       ctx.fillStyle="#a9b2a0";
       ctx.beginPath(); ctx.roundRect(52,-15,28,30,4); ctx.fill();
@@ -94,12 +102,14 @@ export function landscape() {
       oval(x,z,.1+rng()*.33,.13,rng()>.5?"#ffffaa45":"#51863636");
     }
     ctx.lineJoin=ctx.lineCap="round";
+    world();
     for(const [i,path] of layout.roads.entries()){
       ctx.beginPath();
       for(const [x,z] of path) ctx.lineTo(x,z);
-      ctx.lineWidth=i<2?1.16:.77; ctx.strokeStyle="#c89d59"; ctx.stroke();
-      ctx.lineWidth-=.24; ctx.strokeStyle="#f1ce82"; ctx.stroke();
+      ctx.lineWidth=i<2?1.6:1.1; ctx.strokeStyle="#c89d59"; ctx.stroke();
+      ctx.lineWidth-=.3; ctx.strokeStyle="#f1ce82"; ctx.stroke();
     }
+    base();
     for(let i=0;i<5;i++) {
       ctx.beginPath(); ctx.moveTo(0,0);
       ctx.quadraticCurveTo(8*Math.cos(i*1.257+.32),8*Math.sin(i*1.257+.32),13*Math.cos(i*1.257),13*Math.sin(i*1.257));
@@ -122,6 +132,7 @@ export function landscape() {
     const shadows = document.createElement("canvas");
     shadows.width = shadows.height = canvas.width;
     const pen = shadows.getContext("2d",{willReadFrequently:true})!;
+    world();
     pen.setTransform(ctx.getTransform());
     pen.fillStyle="#235c3d62";
     pen.beginPath();

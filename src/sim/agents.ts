@@ -112,30 +112,46 @@ export function followPath(m: Mover, path: V2[], radius: number): V2 {
   return bestD > radius ? seek(m, target) : seek(m, target, 0.3);
 }
 
-/** uniform grid for neighbour queries; reuses its arrays, so near() results are only valid until the next call */
+/**
+ * Uniform grid for neighbour queries, as flat typed-array linked lists (no Map, no per-cell arrays).
+ * Covers ±HALF world units; anything beyond clamps into the edge cells, which stays correct (the
+ * caller still measures distances), just slower out there. near() reuses its output array, so a
+ * result is only valid until the next call.
+ */
 class Grid {
-  private cells = new Map<number, Mover[]>();
+  private static readonly HALF = 200;
+  private readonly dim: number;
+  private readonly head: Int32Array;
+  private next = new Int32Array(64);
+  private items: Mover[] = [];
   private buf: Mover[] = [];
-  constructor(private size: number) {}
-  private key(cx: number, cz: number) { return (cx + 1024) * 4096 + (cz + 1024); }
+  constructor(private size: number) {
+    this.dim = Math.ceil((2 * Grid.HALF) / size);
+    this.head = new Int32Array(this.dim * this.dim).fill(-1);
+  }
+  private cell(v: number): number {
+    const c = Math.floor((v + Grid.HALF) / this.size);
+    return c < 0 ? 0 : c >= this.dim ? this.dim - 1 : c;
+  }
   rebuild(ms: Mover[]) {
-    for (const c of this.cells.values()) c.length = 0;
-    for (const m of ms) {
-      const k = this.key(Math.floor(m.pos.x / this.size), Math.floor(m.pos.z / this.size));
-      const c = this.cells.get(k);
-      if (c) c.push(m); else this.cells.set(k, [m]);
+    this.head.fill(-1);
+    if (this.next.length < ms.length) this.next = new Int32Array(Math.max(ms.length, this.next.length * 2));
+    this.items = ms;
+    for (let i = 0; i < ms.length; i++) {
+      const m = ms[i]!;
+      const k = this.cell(m.pos.x) * this.dim + this.cell(m.pos.z);
+      this.next[i] = this.head[k]!;
+      this.head[k] = i;
     }
   }
-  near(p: V2,r=this.size): Mover[] {
+  near(p: V2, r = this.size): Mover[] {
     const out = this.buf;
     out.length = 0;
-    const maxX = Math.floor((p.x+r)/this.size);
-    const maxZ = Math.floor((p.z+r)/this.size);
-    const minZ = Math.floor((p.z-r)/this.size);
-    for (let x=Math.floor((p.x-r)/this.size); x<=maxX; x++) {
-      for(let z=minZ; z<=maxZ; z++){
-        const c=this.cells.get(this.key(x,z));
-        if(c) for(let i=0;i<c.length;i++) out.push(c[i]!);
+    const x0 = this.cell(p.x - r), x1 = this.cell(p.x + r), z0 = this.cell(p.z - r), z1 = this.cell(p.z + r);
+    for (let x = x0; x <= x1; x++) {
+      const row = x * this.dim;
+      for (let z = z0; z <= z1; z++) {
+        for (let i = this.head[row + z]!; i !== -1; i = this.next[i]!) out.push(this.items[i]!);
       }
     }
     return out;
@@ -164,6 +180,9 @@ export type Villager = {
   road?: V2[];
 };
 
+/** Walkers answering a focus call run at this multiple of their walking speed. */
+const CALL_SPEEDUP = 3;
+
 export type SimOptions = { seed?: number; max?: number; separation?: number };
 
 /** trade size (USD) → body size bucket. Unknown size stays neutral. */
@@ -186,7 +205,7 @@ export class VillageSim {
   readonly max: number;
   readonly sep: number;
   t = 0;
-  focus: { building: string; at: V2; radius: number } | null = null;
+  focus: { building: string; at: V2; radius: number; crowd: Set<string> } | null = null;
 
   constructor(opts: SimOptions = {}) {
     this.rand = mulberry32(opts.seed ?? 1);
@@ -204,7 +223,7 @@ export class VillageSim {
   upsert(spec: Omit<Villager, "mover" | "age" | "state"> & { start?: V2 }): boolean {
     const existing = this.byId.get(spec.id);
     if (existing) {
-      if(existing.state==="converge") existing.mover.maxSpeed/=2;
+      if(existing.state==="converge") existing.mover.maxSpeed/=CALL_SPEEDUP;
       Object.assign(existing, { ...spec, mover: existing.mover, state: spec.kind === "sell" ? "flee" : "arrive", age: 0 });
       return true;
     }
@@ -233,28 +252,42 @@ export class VillageSim {
     return this.byId.get(id);
   }
 
-  /** Pull villagers within `radius` of a building toward it (weighted seek), e.g. when it is selected. */
-  setFocus(building: string | null, at?: V2, radius = 30): void {
-    this.focus = building && at ? { building, at, radius } : null;
+  /**
+   * Draw a crowd to a building, e.g. when it is selected: walkers within `radius`, every walker whose
+   * last trade was on this building, and the `crowd` nearest walkers wherever they are.
+   */
+  setFocus(building: string | null, at?: V2, radius = 30, crowd = 0): void {
+    if (!building || !at) { this.focus = null; return; }
+    const nearest = this.villagers.filter((v) => v.kind !== "you")
+      .map((v) => ({ id: v.id, d: hyp(v.mover.pos.x - at.x, v.mover.pos.z - at.z) }))
+      .sort((a, b) => a.d - b.d).slice(0, crowd).map((x) => x.id);
+    this.focus = { building, at, radius, crowd: new Set(nearest) };
   }
+
+  /** walkers answering a focus call this step: bystanders step aside for them */
+  private calling = new Set<Mover>();
 
   step(dt = 1 / 60): void {
     this.t += dt;
     this.grid.rebuild(this.movers);
+    this.calling.clear();
     for (const vl of this.villagers) {
       const m = vl.mover;
       vl.age += dt;
-      const near = this.grid.near(m.pos, this.focus || vl.state==="wander" ? 3 : this.sep*1.6);
-      m.applyForce(scale(separate(m, near, this.sep * 1.6), 2.2));
       const f = this.focus;
-      const pulled = f && vl.kind !== "you" && hyp(m.pos.x - f.at.x, m.pos.z - f.at.z) < f.radius;
+      const pulled = f && vl.kind !== "you" && (vl.building === f.building || f.crowd.has(vl.id) || hyp(m.pos.x - f.at.x, m.pos.z - f.at.z) < f.radius);
+      // look only as far as this walker's rules reach: cohesion 3, alignment 2, separation sep×1.6
+      const near = this.grid.near(m.pos, pulled ? 3 : vl.state === "wander" ? 2 : this.sep * 1.6);
+      // answering a call: the door outweighs neighbour spacing (overlap is still resolved below)
+      m.applyForce(scale(separate(m, near, this.sep * 1.6), pulled ? 0.6 : 2.2));
       if (pulled) {
-        if(vl.state!=="converge") m.maxSpeed *= 2;
+        if(vl.state!=="converge") m.maxSpeed *= CALL_SPEEDUP;
         vl.state = "converge";
-        m.applyForce(arrive(m, f.at, 5));
+        this.calling.add(m);
+        m.applyForce(scale(arrive(m, f.at, 5), 2));
         m.applyForce(scale(cohere(m, near, 3), 0.3));
       } else {
-        if (vl.state === "converge") { m.maxSpeed /= 2; vl.state = vl.kind==="sell"?"flee":"arrive"; }
+        if (vl.state === "converge") { m.maxSpeed /= CALL_SPEEDUP; vl.state = vl.kind==="sell"?"flee":"arrive"; }
         if (vl.kind === "you" && vl.route?.length) {
           const tgt = vl.route[0]!;
           m.applyForce(arrive(m, tgt, 3));
@@ -269,7 +302,7 @@ export class VillageSim {
           if (hyp(m.pos.x - vl.exit.x, m.pos.z - vl.exit.z) < 1.5) vl.state = "wander";
         } else {
           m.applyForce(wander(m, this.noise, this.t, hashNum(vl.id)));
-          m.applyForce(scale(align(m, near, 2.5), 0.2));
+          m.applyForce(scale(align(m, near, 2), 0.2));
           // stay near where you ended up: soft tether to home (buy) or exit (sell)
           const anchor = vl.kind === "sell" ? vl.exit : vl.home;
           if (hyp(m.pos.x - anchor.x, m.pos.z - anchor.z) > 5) m.applyForce(scale(seek(m, anchor), 0.5));
@@ -309,8 +342,11 @@ export class VillageSim {
         if (d < 1e-6) { const ang = (hashNum(vl.id) % 628) / 100; dx = Math.cos(ang); dz = Math.sin(ang); d = 1; }
         const push = (minD - Math.min(d, minD)) / 2 + 1e-4;
         const nx = dx / d, nz = dz / d;
-        a.pos.x-=nx*push; a.pos.z-=nz*push;
-        b.pos.x+=nx*push; b.pos.z+=nz*push;
+        // a walker answering a call isn't shoved back by bystanders; the bystander takes the whole push
+        const ca = this.calling.has(a), cb = this.calling.has(b);
+        const wa = ca === cb ? 1 : ca ? 0 : 2, wb = 2 - wa;
+        a.pos.x-=nx*push*wa; a.pos.z-=nz*push*wa;
+        b.pos.x+=nx*push*wb; b.pos.z+=nz*push*wb;
       }
     }
     return moved;

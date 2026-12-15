@@ -4,6 +4,8 @@ import { dbg, openVillage } from "./helpers";
 test("frame time at 300 buildings + 400 villagers + 2000 particles", async ({ page }) => {
   await openVillage(page);
   await page.waitForTimeout(2000);
+  await dbg(page, (d) => d.padBuildings(300));
+  await page.waitForTimeout(3000);
   await dbg(page, (d) => d.stress(2000));
   await page.waitForTimeout(6000); // collect ~frames
   const info = await dbg(page, (d) => d.info());

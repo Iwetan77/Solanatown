@@ -9,7 +9,10 @@ export type Debug = {
   select: (id: string | null) => void;
   villagersNear: (id: string, r: number) => number;
   villagerCount: () => number;
+  walkers: () => string[];
   stress: (n: number) => void;
+  /** test-only: pad the scene to n houses with synthetic clones (live samples can dip below 300) */
+  padBuildings: (n: number) => number;
   you: () => number;
   tour:()=>{wallet:string|null;targets:string[];route:{x:number;z:number}[]};
   door:(id:string)=>{x:number;z:number};
