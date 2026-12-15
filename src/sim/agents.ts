@@ -71,8 +71,8 @@ export function separate(m: Mover, others: Mover[], desiredSep: number): V2 {
   for (const o of others) {
     if (o === m) continue;
     const dx = m.pos.x - o.pos.x, dz = m.pos.z - o.pos.z;
-    const d = hyp(dx, dz);
-    if (d > 0 && d < desiredSep) { sx += dx / d / d; sz += dz / d / d; n++; }
+    const d2 = dx*dx + dz*dz;
+    if (d2 > 0 && d2 < desiredSep*desiredSep) { sx += dx / d2; sz += dz / d2; n++; }
   }
   if (!n) return v();
   const desired = setMag({ x: sx, z: sz }, m.maxSpeed);
@@ -126,13 +126,17 @@ class Grid {
       if (c) c.push(m); else this.cells.set(k, [m]);
     }
   }
-  near(p: V2): Mover[] {
+  near(p: V2,r=this.size): Mover[] {
     const out = this.buf;
     out.length = 0;
-    const cx = Math.floor(p.x / this.size), cz = Math.floor(p.z / this.size);
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-      const c = this.cells.get(this.key(cx + dx, cz + dz));
-      if (c) for (let i = 0; i < c.length; i++) out.push(c[i]!);
+    const maxX = Math.floor((p.x+r)/this.size);
+    const maxZ = Math.floor((p.z+r)/this.size);
+    const minZ = Math.floor((p.z-r)/this.size);
+    for (let x=Math.floor((p.x-r)/this.size); x<=maxX; x++) {
+      for(let z=minZ; z<=maxZ; z++){
+        const c=this.cells.get(this.key(x,z));
+        if(c) for(let i=0;i<c.length;i++) out.push(c[i]!);
+      }
     }
     return out;
   }
@@ -240,7 +244,7 @@ export class VillageSim {
     for (const vl of this.villagers) {
       const m = vl.mover;
       vl.age += dt;
-      const near = this.grid.near(m.pos);
+      const near = this.grid.near(m.pos, this.focus || vl.state==="wander" ? 3 : this.sep*1.6);
       m.applyForce(scale(separate(m, near, this.sep * 1.6), 2.2));
       const f = this.focus;
       const pulled = f && vl.kind !== "you" && hyp(m.pos.x - f.at.x, m.pos.z - f.at.z) < f.radius;
@@ -279,7 +283,7 @@ export class VillageSim {
   /** positional constraint after steering: guarantees bodies never interpenetrate */
   private resolveOverlap(): void {
     this.grid.rebuild(this.movers);
-    for (let iter = 0; iter < 3; iter++) this.resolvePass();
+    for (let iter = 0; iter < 3; iter++) if (!this.resolvePass()) break;
   }
 
   private get movers(): Mover[] {
@@ -290,22 +294,26 @@ export class VillageSim {
   }
   private moverBuf: Mover[] = [];
 
-  private resolvePass(): void {
+  private resolvePass(): boolean {
+    let moved=false;
     const minD = this.sep;
     for (const vl of this.villagers) {
       const a = vl.mover;
-      for (const b of this.grid.near(a.pos)) {
+      for (const b of this.grid.near(a.pos,minD)) {
         if (b === a) continue;
         let dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-        let d = hyp(dx, dz);
-        if (d >= minD) continue;
+        const d2=dx*dx+dz*dz;
+        if(d2>=minD*minD) continue;
+        moved=true;
+        let d=Math.sqrt(d2);
         if (d < 1e-6) { const ang = (hashNum(vl.id) % 628) / 100; dx = Math.cos(ang); dz = Math.sin(ang); d = 1; }
         const push = (minD - Math.min(d, minD)) / 2 + 1e-4;
         const nx = dx / d, nz = dz / d;
-        a.pos = { x: a.pos.x - nx * push, z: a.pos.z - nz * push };
-        b.pos = { x: b.pos.x + nx * push, z: b.pos.z + nz * push };
+        a.pos.x-=nx*push; a.pos.z-=nz*push;
+        b.pos.x+=nx*push; b.pos.z+=nz*push;
       }
     }
+    return moved;
   }
 
   countNear(p: V2, r: number): number {

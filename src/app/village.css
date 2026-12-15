@@ -131,3 +131,6 @@ button:disabled {opacity:.6;cursor:not-allowed}
 .walker-card {bottom:120px;right:18px;width:min(300px,90vw);overflow-wrap:anywhere;padding:16px}
 .walker-card h2 {font:600 22px var(--f-display);margin:0 0 12px}
 .walker-card button {float:right}
+
+.heat-icon {display:grid;place-items:center;width:29px;height:29px;padding:0;pointer-events:auto;cursor:pointer;background:#fff4c6;border:2px solid #a03618;box-shadow:0 2px 4px #5a260f69;border-radius:50%}
+.heat-icon:after {content:"";position:absolute;top:100%;border:5px solid transparent;border-top-color:#a03618}

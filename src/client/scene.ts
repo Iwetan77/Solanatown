@@ -58,6 +58,31 @@ export class VillageScene {
   private labelsDirty=true;
   private labels: CSS2DRenderer;
   private scene = new THREE.Scene();
+  private motion = new THREE.Scene();
+  private backdrop = new THREE.WebGLRenderTarget(1,1,{depthTexture:new THREE.DepthTexture(1,1)});
+  private maxCalls=0;
+  private maxTriangles=0;
+  private samples: number[][]=[];
+  private lastFrame=0;
+  private staticLayer() {
+    // Keep the town's depth too, so a walker disappears behind a house or hill.
+    const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+      uniforms:{town:{value:this.backdrop.texture},depthMap:{value:this.backdrop.depthTexture}},
+      vertexShader:`varying vec2 vUv;
+        void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader:`varying vec2 vUv;
+        uniform sampler2D town;
+        uniform sampler2D depthMap;
+        void main(){
+          gl_FragColor=texture2D(town,vUv);
+          gl_FragDepth=texture2D(depthMap,vUv).x;
+          #include <colorspace_fragment>
+        }`
+    }));
+    quad.renderOrder=-10;
+    quad.frustumCulled=false;
+    this.motion.add(quad);
+  }
   readonly camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private raycaster = new THREE.Raycaster();
@@ -95,10 +120,13 @@ export class VillageScene {
   private hoverThrottle = 0;
 
   constructor(private host: HTMLElement, private events: SceneEvents, opts: { antialias?: boolean } = {}) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias ?? true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(host.clientWidth, host.clientHeight);
     this.renderer.info.autoReset = false;
+    this.backdrop.texture.colorSpace=THREE.SRGBColorSpace;
+    this.backdrop.samples=opts.antialias===false?0:4;
+    this.staticLayer();
     host.appendChild(this.renderer.domElement);
     this.labels = new CSS2DRenderer();
     this.labels.setSize(host.clientWidth, host.clientHeight);
@@ -123,6 +151,7 @@ export class VillageScene {
     const sun = new THREE.DirectionalLight("#fff2cc", 2.26);
     sun.position.set(-72, 108, 54);
     this.scene.add(sun, this.land.group);
+    this.motion.add(sun.clone(),new THREE.HemisphereLight("#fff8ef","#ffe2cf",1.76));
     this.scene.add(this.dynamic);
 
     const coat=mergeGeometries([
@@ -137,21 +166,21 @@ export class VillageScene {
     ]);
     this.headMesh=new THREE.InstancedMesh(face,new THREE.MeshLambertMaterial({color:"#ffca90"}),400);
     this.headMesh.frustumCulled=false;
-    this.scene.add(this.headMesh);
+    this.motion.add(this.headMesh);
     this.villagerMesh.count = 0;
     this.villagerMesh.frustumCulled = false;
     this.villagerMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(420 * 3), 3);
-    this.scene.add(this.villagerMesh);
+    this.motion.add(this.villagerMesh);
     this.pouchMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 4), new THREE.MeshBasicMaterial({ color: "#ffd66b" }), 420);
     this.pouchMesh.count = 0;
     this.pouchMesh.frustumCulled = false;
-    this.scene.add(this.pouchMesh);
+    this.motion.add(this.pouchMesh);
 
     this.selectionRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.18, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd38a", transparent: true, opacity: 0.95, depthWrite: false }));
     this.selectionRing.visible = false;
-    this.scene.add(this.selectionRing);
+    this.motion.add(this.selectionRing);
 
-    this.emberPts = this.makePoints(this.embers, THREE.AdditiveBlending, 0.42);
+    this.emberPts = this.makePoints(this.embers, THREE.NormalBlending, 0.65);
     this.softPts = this.makePoints(this.soft, THREE.NormalBlending, 0.65);
 
 
@@ -174,7 +203,7 @@ export class VillageScene {
     const mat = new THREE.PointsMaterial({ size, vertexColors: true, transparent: true, depthWrite: false, blending, sizeAttenuation: true, opacity: 0.9 });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;
-    this.scene.add(pts);
+    this.motion.add(pts);
     return pts;
   }
 
@@ -191,6 +220,12 @@ export class VillageScene {
       });
     }
     this.buildingMeshes = [];
+    if(this.ringMesh) {
+      this.motion.remove(this.ringMesh);
+      this.ringMesh.geometry.dispose();
+      (this.ringMesh.material as THREE.Material).dispose();
+      this.ringMesh.dispose();
+    }
     this.ringMesh = null;
   }
 
@@ -276,16 +311,26 @@ export class VillageScene {
     this.hotList = [];
     this.emitters = [];
     const hot = live.filter((b) => b.hot);
-    const ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(1.25, 1.55, 40).rotateX(-Math.PI / 2).translate(0, 0.06, 0), new THREE.MeshBasicMaterial({ color: "#ff3d1f", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), Math.max(1, hot.length));
+    const ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(1.25, 1.55, 40).rotateX(-Math.PI / 2).translate(0, 0.06, 0), new THREE.MeshBasicMaterial({ color: "#ff3d1f", transparent: true, opacity: 0.85, depthWrite: false }), Math.max(1, hot.length));
     ringMesh.count = hot.length;
     ringMesh.frustumCulled = false;
     hot.forEach((b, i) => {
       const p = placedById.get(b.id)!;
+      const bubble = document.createElement("button");
+      bubble.className="heat-icon";
+      bubble.setAttribute("aria-label",b.symbol+" · "+b.heatRatio!.toFixed(2)+"× heat");
+      bubble.innerHTML='<svg width="19" height="21" viewBox="0 0 24 24"><path fill="#ff542a" d="M12 1Q26 13 18 21Q12 26 5 20Q0 15 7 7L9 12Q13 9 12 1Z"/><path fill="#ffc632" d="M12 12Q19 18 14 22Q8 24 9 18Z"/></svg>';
+      bubble.onclick=()=>this.select(b.id);
+      bubble.onpointerenter=e=>this.events.onHover(this.byId.get(b.id)!,null,e.clientX,e.clientY);
+      bubble.onpointerleave=this.onLeave;
+      const flag=new CSS2DObject(bubble);
+      flag.position.set(p.x,b.height+p.footprint+2.5,p.z);
+      this.dynamic.add(flag);
       this.hotList.push({ b, p, idx: i });
       this.emitters.push({ x: p.x, y: b.height, z: p.z, kind: 0, rate: emberRate(b.heatRatio, true), life: 2.6, acc: 0 });
     });
     this.ringMesh = ringMesh;
-    this.dynamic.add(ringMesh);
+    this.motion.add(ringMesh);
     for (const b of live) {
       const p = placedById.get(b.id)!;
       if (b.ghost) this.emitters.push({ x: p.x, y: 0.2, z: p.z, kind: 2, rate: 0.9, life: 4, acc: 0 });
@@ -367,6 +412,7 @@ export class VillageScene {
 
   /** your house (wallet connect): a small golden house at a fixed lot near downtown + your villager touring your holdings */
   setYou(wallet: string | null, holdings: string[], pnlPositive: boolean | null): string[] {
+    this.labelsDirty=true;
     if (this.youHouse) { this.scene.remove(this.youHouse); this.youHouse = null; }
     this.sim.remove("__you__");
     if (!wallet) return [];
@@ -470,12 +516,15 @@ export class VillageScene {
     const frameDt = Math.max(0, Math.min(.5,(now-this.last)/1000));
     this.last = now;
     const start = performance.now();
+    const interval=this.lastFrame?start-this.lastFrame:0;
+    this.lastFrame=start;
     this.t += frameDt;
 
     // fixed-timestep agents
     this.acc += frameDt;
     while (this.acc >= DT) { this.sim.step(DT); this.acc -= DT; }
 
+    const agentsDone=performance.now();
     if (this.windTarget) this.field.steerBias(this.windTarget.angle, 0.004, this.windTarget.strength);
     for (const e of this.emitters) emit(e.kind === 0 ? this.embers : this.soft, e, frameDt);
     this.embers.step(frameDt, this.field, this.t);
@@ -484,6 +533,7 @@ export class VillageScene {
     this.syncVillagers();
     this.syncRings();
 
+    const animationDone=performance.now();
     if (this.focusAnim) {
       const f = this.focusAnim;
       f.t = Math.min(1, f.t + frameDt / 0.9);
@@ -506,8 +556,11 @@ export class VillageScene {
     }
 
     this.renderer.info.reset();
-    this.renderer.render(this.scene, this.camera);
     if(this.labelsDirty) {
+    this.backdrop.setSize(this.renderer.domElement.width,this.renderer.domElement.height);
+    this.renderer.setRenderTarget(this.backdrop);
+    this.renderer.render(this.scene,this.camera);
+    this.renderer.setRenderTarget(null);
     this.labelsDirty=false;
     this.labels.render(this.scene, this.camera);
     const boxes:DOMRect[]=[];
@@ -518,7 +571,13 @@ export class VillageScene {
       if(!hide) boxes.push(box);
     }
     }
-    this.frameTimes.push(performance.now() - start);
+    this.renderer.render(this.motion,this.camera);
+    this.maxCalls=Math.max(this.maxCalls,this.renderer.info.render.calls);
+    this.maxTriangles=Math.max(this.maxTriangles,this.renderer.info.render.triangles);
+    const end=performance.now();
+    this.frameTimes.push(end-start);
+    this.samples.push([agentsDone-start,animationDone-agentsDone,end-animationDone,interval]);
+    if(this.samples.length>240)this.samples.shift();
     if (this.frameTimes.length > 600) this.frameTimes.shift();
   };
 
@@ -531,7 +590,7 @@ export class VillageScene {
         if (life <= 0) continue;
         const k = life / (pool.maxLife[i] || 1);
         const kind = pool.kind[i]!;
-        if (kind === 0) { arr[i * 3] = 1; arr[i * 3 + 1] = 0.25 + 0.45 * k; arr[i * 3 + 2] = 0.08 * k; }
+        if (kind === 0) { arr[i * 3] = 1; arr[i * 3 + 1] = 0.04 + 0.32 * k; arr[i * 3 + 2] = 0.08 * k; }
         else if (kind === 1) { const g = 0.35 + 0.3 * k; arr[i * 3] = g; arr[i * 3 + 1] = g * 0.95; arr[i * 3 + 2] = g * 1.05; }
         else { const g = 0.45 * k + 0.1; arr[i * 3] = g * 1.05; arr[i * 3 + 1] = g; arr[i * 3 + 2] = g * 0.85; }
       }
@@ -587,11 +646,14 @@ export class VillageScene {
   }
 
   renderInfo() {
-    return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, buildings: this.byId.size, villagers: this.sim.villagers.length, particles: this.embers.alive + this.soft.alive };
+    const median=(i:number)=>this.samples.map(row=>row[i]!).sort((a,b)=>a-b)[Math.floor(this.samples.length/2)]?.toFixed(2);
+    return { calls:this.maxCalls, triangles:this.maxTriangles, profileMs:{agents:median(0),animation:median(1),render:median(2),rafInterval:median(3)}, buildings: this.byId.size, villagers: this.sim.villagers.length, particles: this.embers.alive + this.soft.alive };
   }
 
   /** for perf tests: fill the particle pools to the requested count */
   stress(particles: number): void {
+    this.frameTimes.length=0;
+    this.samples.length=0;
     for (let i = 0; i < particles; i++) {
       const pool = i % 3 === 0 ? this.soft : this.embers;
       pool.spawn((Math.random() - 0.5) * 100, 2 + Math.random() * 6, (Math.random() - 0.5) * 100, (i % 3 === 0 ? 1 : 0) as 0 | 1, 30);
@@ -604,6 +666,14 @@ export class VillageScene {
     window.removeEventListener("resize", this.onResize);
     this.controls.dispose();
     this.clearDynamic();
+    this.backdrop.dispose();
+    for(const scene of [this.scene,this.motion]) scene.traverse(n=>{
+      if(n instanceof THREE.Mesh || n instanceof THREE.Points){
+        n.geometry.dispose();
+        n.material.dispose();
+        if(n instanceof THREE.InstancedMesh) n.dispose();
+      }
+    });
     this.land.tex.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

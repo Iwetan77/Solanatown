@@ -11,7 +11,8 @@ test("frame time at 300 buildings + 400 villagers + 2000 particles", async ({ pa
   const median = times[Math.floor(times.length / 2)]!;
   console.log("perf", { ...info, frames: times.length, median: median.toFixed(2), p90: times[Math.floor(times.length * 0.9)]!.toFixed(2) });
   expect(info.buildings).toBeGreaterThanOrEqual(300);
-  expect(info.villagers).toBeGreaterThanOrEqual(300);
+  expect(info.villagers).toBe(400);
   expect(info.particles).toBeGreaterThanOrEqual(2000);
+  expect(info.calls).toBeLessThan(80);
   expect(median).toBeLessThan(20);
 });

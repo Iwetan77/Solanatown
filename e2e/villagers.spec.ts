@@ -14,7 +14,7 @@ test("selecting a busy building makes villagers converge on it", async ({ page }
   await page.evaluate((i) => (window as unknown as { __debug: { select: (a: string) => void } }).__debug.select(i!), id);
   await page.waitForTimeout(10_000);
   const after = await page.evaluate((i) => (window as unknown as { __debug: { villagersNear: (a: string, r: number) => number } }).__debug.villagersNear(i!, 6), id);
-  console.log("near before/after", before, after);
+  console.log("near before/after", before, after, await dbg(page,d=>d.info()));
   expect(after).toBeGreaterThanOrEqual(8);
   expect(after).toBeGreaterThan(before);
 });
