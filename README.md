@@ -1,10 +1,30 @@
 # SolanaTown
 
-A live Solana token map for CoinGecko's Long Tail hackathon. A flame means a pool is trading faster than its own recent pace. Select the house to see how much liquidity stands behind that activity, who holds the supply and which checks are still unknown.
+**Live:** https://thesolanatown.vercel.app · works on desktop and phone
+
+SolanaTown turns the Solana long tail into a live town you can read at a glance. Every house is a token, every walker is a wallet that just traded it, and every visual property maps to a measured value from CoinGecko's on-chain API. Nothing is estimated or filled in: a value the API doesn't return is shown as "unknown".
 
 ![A sampled Solana village in daylight](docs/media/town.png)
 
-**Live:** https://thesolanatown.vercel.app (Vercel, private Blob history store, CDN-cached API routes)
+## Why it is useful
+
+Thousands of Solana tokens launch every day. The usual way to follow them is a table, a chart per token or a Telegram bot that posts one alert at a time. None of those show the whole market at once, and none of them make risk visible before you click.
+
+SolanaTown puts 300 live tokens on one screen and encodes the questions a trader asks first:
+
+- **Is anything moving right now?** A flame marks a pool trading at least 3× its own recent hourly pace. It compares each token with its own baseline, so a small token waking up is as visible as a large one.
+- **Is there real liquidity behind it?** House height and size scale with main-pool liquidity. Tokens whose liquidity collapsed, or that report implausible figures (such as $692B in a self-priced pool), move to Ghost Town instead of looking like the biggest house on the map.
+- **Who holds it, and is it safe to touch?** Cracks show top-10 holder concentration; a boarded door shows mint or freeze authority still enabled, or a honeypot flag. Scaffolding marks a pool under 24 hours old.
+- **Who is buying and who is leaving?** Walkers are real wallets from sampled trades. Orange shirts walk toward the token they bought, blue shirts walk away from the one they sold.
+- **Which narratives are taking volume?** Districts are narratives, and each district's width follows its share of long-tail DEX volume.
+
+Click any house to open its **Town Hall**: a 0–100 verdict that lists every deduction with the number behind it, the checks that couldn't be made, raw metrics, a seven-day price chart, liquidity events and a shareable PNG card. Paste any token or wallet address into **search** for a quick report on it, including the portfolio, PnL and best and worst trades of a wallet, and the camera follows that wallet if it is walking in town. **Replay** scrubs seven days of hourly candles, and the **Almanac** publishes a daily recap computed only from recorded facts.
+
+The aim is the speed of a Telegram bot with the context of a dashboard: one look tells you where activity is, a second tells you whether it is worth trusting.
+
+## Using it
+
+Drag to orbit, right-drag (or two fingers) to pan and scroll (or pinch) to zoom. Hover a roof for its raw metrics (desktop), tap or click a house for its Town Hall, tap a walker for its latest sampled trade, and use **Hottest** or **Ghost Town** to jump to spikes or collapsed liquidity. The field guide explains every visual. Trees, gardens on empty plots, the river, lake and hills are scenery and carry no data.
 
 ## Setup
 
@@ -23,9 +43,7 @@ Open [the village](http://localhost:3000). Set `COINGECKO_API_KEY` in the local 
 
 Local runs use Node 24's built-in SQLite support for five-minute measurements in `data/solanatown.sqlite`. The checkpoint in `data/state.json.gz` stores the latest town, token metadata, peaks, launch cohorts and hourly comparisons. The first local checkpoint imports prior SQLite history without changing the old rows. Override the paths with `SOLANATOWN_DB` and `SOLANATOWN_STATE`.
 
-For Vercel, connect a **private** Blob store using the server-side `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` with OIDC. A connected store replaces the local recorder with a compressed checkpoint written at most once per 20 minutes per process. Recent observations can be lost on restart. There is no SQLite archive in this mode. Without a store, history on Vercel lasts only for the lifetime of each instance. The limiter and refresh lock are process-local. Use one writer per API key.
-
-Use the **search bar** to find a token by symbol, name or contract address, or a wallet by address. Select **Hottest** to inspect a spike or **Ghost Town** to examine thin or collapsed liquidity. Hover a roof for the underlying metrics, click a walker for the latest sampled trade, drag to orbit, right-drag to pan and scroll to zoom. The field guide explains the map. The trees and gardens on empty plots, the river, lake and hills are scenery.
+**Deploying to Vercel.** The live site runs on Vercel with the API routes cached at the CDN, so visitors share one refresh instead of each spending API calls. Connect a **private** Blob store using the server-side `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` with OIDC. A connected store replaces the local recorder with a compressed checkpoint written at most once per 20 minutes per process. Recent observations can be lost on restart. There is no SQLite archive in this mode. Without a store, history on Vercel lasts only for the lifetime of each instance. The limiter and refresh lock are process-local. Use one writer per API key.
 
 ## How CoinGecko API is used
 

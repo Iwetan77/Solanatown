@@ -196,8 +196,8 @@ button:disabled {opacity:.6;cursor:not-allowed}
 .walker-card .report {float:none;margin-top:10px}
 .village-root:has(.found-card) .legend {display:none}
 @media (max-width:760px) {
-  .search {top:68px;left:8px;width:calc(100vw - 16px)}
-  .legend {top:122px}
-  .found-card {top:122px;left:8px;width:calc(100vw - 16px);max-height:42dvh}
+  .search {top:122px;left:8px;width:calc(100vw - 16px)}
+  .legend {top:178px;max-height:calc(100dvh - 300px)}
+  .found-card {top:178px;left:8px;width:calc(100vw - 16px);max-height:42dvh}
   .village-root:has(.townhall) :is(.search,.found-card) {display:none}
 }
