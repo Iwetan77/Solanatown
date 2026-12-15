@@ -11,6 +11,8 @@ export type Debug = {
   villagerCount: () => number;
   stress: (n: number) => void;
   you: () => number;
+  tour:()=>{wallet:string|null;targets:string[];route:{x:number;z:number}[]};
+  door:(id:string)=>{x:number;z:number};
 };
 
 export async function openVillage(page: Page, query = ""): Promise<string[]> {

@@ -27,6 +27,7 @@ export function Legend({ districts }: { districts: District[] }) {
             <li><Swatch kind="sell" /><span><b>Cool walker</b> a wallet that sold, walking away; size = trade size</span></li>
             <li><Swatch kind="rings" /><span><b>Rings</b> downtown: majors · middle: established · edge: launched &lt;24h</span></li>
           </ul>
+          <p>A gold villager tours your reported holdings. A green home roof and gold pouch mark positive total PnL, red means negative and grey means zero or unknown.</p>
           <p>Smoke follows hourly volume. Dust marks ghosts. Wind leans toward the district gaining the most share. Selecting a house draws a crowd for inspection.</p>
           <p><b>Scenery only</b> · Forest, river, lake and hills. Paths mark ring and district boundaries.</p>
           <div className="districts">

@@ -114,6 +114,8 @@ export class VillageScene {
 
   readonly frameTimes: number[] = [];
   private disposed = false;
+  private lastTrades:Record<string,TradeLite[]>={};
+  private lots:Layout|null=null;
   private youHouse: THREE.Group | null = null;
   private dummy = new THREE.Object3D();
   private tmpColor = new THREE.Color();
@@ -361,6 +363,8 @@ export class VillageScene {
       this.dynamic.add(obj);
     }
 
+    this.lastTrades=trades;
+    this.lots=layout;
     this.spawnVillagers(trades,layout);
     if (this.selected) {
       const selected=this.byId.get(this.selected);
@@ -383,6 +387,8 @@ export class VillageScene {
         if (!prev || prev.t.ts < t.ts) latest.set(t.wallet, { t, building });
       }
     }
+    const visitor=this.sim.get("__you__");
+    if(visitor)latest.delete(visitor.wallet);
     const want = [...latest.entries()].sort((a, b) => (a[1].t.ts < b[1].t.ts ? 1 : -1)).slice(0, this.sim.max-Number(!!this.sim.get("__you__")));
     const keep = new Set(want.map(([w]) => w));
     for (const v of [...this.sim.villagers]) if (v.kind !== "you" && (!keep.has(v.id) || !this.byId.has(v.building))) this.sim.remove(v.id);
@@ -411,22 +417,46 @@ export class VillageScene {
   }
 
   /** your house (wallet connect): a small golden house at a fixed lot near downtown + your villager touring your holdings */
-  setYou(wallet: string | null, holdings: string[], pnlPositive: boolean | null): string[] {
+  tourTargets:string[]=[];
+  setYou(wallet: string | null, holdings: string[], pnlPositive: boolean | null,pnl:number|null=null): string[] {
     this.labelsDirty=true;
-    if (this.youHouse) { this.scene.remove(this.youHouse); this.youHouse = null; }
+    const you=this.sim.get("__you__");
+    const start=you?.wallet===wallet?you.mover.pos:{x:1.8,z:1.5};
+    if(this.youHouse){
+      this.youHouse.traverse(o=>{
+        if(o instanceof CSS2DObject)o.element.remove();
+        if(o instanceof THREE.Mesh){o.geometry.dispose();o.material.dispose();}
+      });
+      this.scene.remove(this.youHouse);
+      this.youHouse=null;
+    }
     this.sim.remove("__you__");
-    if (!wallet) return [];
+    this.tourTargets=[];
+    if(!wallet){
+      if(you&&this.lots)this.spawnVillagers(this.lastTrades,this.lots);
+      return [];
+    }
+    this.sim.remove(wallet);
+    if(this.sim.villagers.length===this.sim.max)this.sim.remove(this.sim.villagers.at(-1)!.id);
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.4).translate(0, 0.55, 0), new THREE.MeshLambertMaterial({ color: "#ffd27a", emissive: "#5a3a10", flatShading: true }));
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.8, 4).rotateY(Math.PI / 4).translate(0, 1.5, 0), new THREE.MeshLambertMaterial({ color: pnlPositive === null ? "#8a7f70" : pnlPositive ? "#5fbf7a" : "#d0584c", flatShading: true }));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.8, 4).rotateY(Math.PI / 4).translate(0, 1.5, 0), new THREE.MeshLambertMaterial({ color: pnlPositive === null || pnl===0 ? "#8a7f70" : pnlPositive ? "#5fbf7a" : "#d0584c", flatShading: true }));
     g.add(body, roof);
-    g.position.set(0, 0, 0);
+    g.position.set(2.12,0,.45);
+    const el=document.createElement("div");
+    el.className="home-label";
+    el.textContent="Your house · PnL "+(pnl===null?"unknown":"$"+pnl.toLocaleString());
+    el.title=wallet+" · "+(pnl??"unknown");
+    const badge=new CSS2DObject(el);
+    badge.position.y=4;
+    g.add(badge);
     g.name = "your-house";
     this.scene.add(g);
     this.youHouse = g;
-    const targets = holdings.filter((h) => this.byId.has(h));
+    const targets = [...new Set(holdings.filter((h)=>this.byId.has(h)))];
+    this.tourTargets=targets;
     const route = targets.map((h) => this.doorOf(this.byId.get(h)!));
-    this.sim.upsert({ id: "__you__", wallet, kind: "you", usd: null, size: 1.4, pnlPositive, building: targets[0] ?? "", home: { x: 1.5, z: 1.5 }, exit: { x: 0, z: 0 }, start: { x: 1.5, z: 1.5 }, route: route.length ? route : [{ x: 1.5, z: 1.5 }] });
+    this.sim.upsert({ id: "__you__", wallet, kind: "you", usd: null, size: 1.4, pnlPositive, building: targets[0] ?? "", home: { x: 1.5, z: 1.5 }, exit: { x: 0, z: 0 }, start, route: route.length ? route : [{ x: 1.5, z: 1.5 }] });
     return targets;
   }
 

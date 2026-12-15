@@ -136,3 +136,10 @@ button:disabled {opacity:.6;cursor:not-allowed}
 .heat-icon:after {content:"";position:absolute;top:100%;border:5px solid transparent;border-top-color:#a03618}
 
 @media(max-width:490px){.topnav button,.topnav a {padding:3px 5px;font-size:11px}.topnav {max-width:100%;overflow-x:auto}}
+
+.wallet {position:relative}
+.wallet-panel {position:absolute;right:0;top:calc(100% + 14px);background:var(--ink);border:var(--rim);border-radius:14px;box-shadow:var(--shadow);width:min(280px,90vw);padding:15px;max-height:45vh;overflow:auto;overflow-wrap:anywhere}
+.wallet-panel p {margin:6px 0}
+.wallet-panel button {margin:4px}
+.home-label {background:#ffe895;border:2px solid #68351f;padding:5px 9px;border-radius:10px;font-weight:800;pointer-events:auto;white-space:nowrap}
+@media(max-width:980px){.wallet-panel{top:115px}}

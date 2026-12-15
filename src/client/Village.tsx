@@ -95,7 +95,9 @@ export default function Village() {
       villagersNear: (id: string, r: number) => { const p = s.pick(id); return p ? s.sim.countNear(s.doorOf(p), r) : -1; },
       villagerCount: () => s.sim.villagers.length,
       stress: (n: number) => s.stress(n),
-      you: () => s.sim.get("__you__")?.route?.length ?? 0,
+      you: () => s.tourTargets.length,
+      tour: () => ({targets:s.tourTargets,route:s.sim.get("__you__")?.route??[],wallet:s.sim.get("__you__")?.wallet??null}),
+      door: (id:string)=>s.doorOf(s.pick(id)!),
     };
   }, [scene, snap, model, layout]);
 
