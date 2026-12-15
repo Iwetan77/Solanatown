@@ -1,0 +1,171 @@
+/**
+ * Deterministic seeded layout. Districts are angular sectors whose angle ∝ share of sampled 24h volume
+ * (sector area ∝ angle), with noise-warped borders shared between neighbours so they tile the disc.
+ * Rings are radial bands. Building positions come from candidates hashed from the token address, so the
+ * same input gives the same layout, and a new snapshot only moves buildings whose candidates collide.
+ */
+import type { Building, District } from "./model";
+import { DOWNTOWN, GHOST_TOWN, OTHER, UNCATEGORIZED } from "./model";
+import { makeNoise2D } from "./noise";
+import { rngFor } from "./rng";
+
+export type Vec2 = [number, number];
+export const RING_RADII = { plaza: 4, center: 17, middle: 41, frontier: 60 } as const;
+export const GHOST_RECT = { x0: 70, x1: 96, z0: -14, z1: 14 } as const;
+const GAP = 0.35;
+const MIN_ANGLE = (2 * Math.PI) * 0.045;
+const WARP_AMP = 0.07; // radians
+
+export type PlacedBuilding = { id: string; x: number; z: number; footprint: number; district: string; ring: Building["ring"]; ringFallback: boolean };
+export type DistrictShape = { id: string; name: string; polygon: Vec2[]; label: Vec2; a0: number; a1: number; share: number };
+export type Layout = {
+  seed: number;
+  districts: DistrictShape[];
+  buildings: PlacedBuilding[];
+  roads: Vec2[][];
+  ghostTown: typeof GHOST_RECT | null;
+};
+
+const RING_BAND: Record<"middle" | "frontier", [number, number]> = {
+  middle: [RING_RADII.center, RING_RADII.middle],
+  frontier: [RING_RADII.middle, RING_RADII.frontier],
+};
+
+function districtOrder(d: District): string {
+  // stable around-the-circle order: named districts alphabetically, then other, then uncategorized
+  if (d.id === OTHER) return "~1";
+  if (d.id === UNCATEGORIZED) return "~2";
+  return d.id;
+}
+
+/** Boundary angle k at radius r (shared by the two districts on either side). */
+function boundaryFn(starts: number[], seed: number, widths: number[]) {
+  const noise = makeNoise2D(seed);
+  const n = starts.length;
+  return (k: number, r: number): number => {
+    const i = ((k % n) + n) % n;
+    const base = starts[i]! + (k >= n ? 2 * Math.PI : 0);
+    const wl = widths[(i - 1 + n) % n]!, wr = widths[i]!;
+    const amp = Math.min(WARP_AMP, 0.22 * Math.min(wl, wr));
+    const fadeIn = Math.min(1, (r - RING_RADII.center) / 6); // borders meet cleanly at downtown's edge
+    return base + noise(i * 3.7 + 0.5, r * 0.07) * amp * Math.max(0, fadeIn);
+  };
+}
+
+export function pointInPolygon(p: Vec2, poly: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i]!, [xj, zj] = poly[j]!;
+    if (zi > p[1] !== zj > p[1] && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function circleInPolygon(x: number, z: number, r: number, poly: Vec2[]): boolean {
+  if (!pointInPolygon([x, z], poly)) return false;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    if (!pointInPolygon([x + Math.cos(a) * r, z + Math.sin(a) * r], poly)) return false;
+  }
+  return true;
+}
+
+export function computeLayout(buildings: Building[], districts: District[], seed = 7): Layout {
+  const live = districts.filter((d) => d.id !== GHOST_TOWN && d.id !== DOWNTOWN).sort((a, b) => districtOrder(a).localeCompare(districtOrder(b)));
+  const raw = live.map((d) => Math.max(MIN_ANGLE, d.share * 2 * Math.PI));
+  const scale = (2 * Math.PI) / (raw.reduce((s, a) => s + a, 0) || 1);
+  const widths = raw.map((a) => a * scale);
+  const starts: number[] = [];
+  let acc = -Math.PI / 2;
+  for (const w of widths) { starts.push(acc); acc += w; }
+  const B = boundaryFn(starts.length ? starts : [0], seed, widths.length ? widths : [2 * Math.PI]);
+
+  const sectorPoly = (i: number, r0: number, r1: number): Vec2[] => {
+    const pts: Vec2[] = [];
+    const steps = 14;
+    for (let s = 0; s <= steps; s++) { const r = r0 + ((r1 - r0) * s) / steps; const a = B(i, r); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    const aOut0 = B(i, r1), aOut1 = B(i + 1, r1);
+    for (let s = 1; s < 24; s++) { const a = aOut0 + ((aOut1 - aOut0) * s) / 24; pts.push([Math.cos(a) * r1, Math.sin(a) * r1]); }
+    for (let s = steps; s >= 0; s--) { const r = r0 + ((r1 - r0) * s) / steps; const a = B(i + 1, r); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    const aIn0 = B(i + 1, r0), aIn1 = B(i, r0);
+    for (let s = 1; s < 8; s++) { const a = aIn0 + ((aIn1 - aIn0) * s) / 8; pts.push([Math.cos(a) * r0, Math.sin(a) * r0]); }
+    return pts;
+  };
+
+  const shapes: DistrictShape[] = live.map((d, i) => {
+    const mid = starts[i]! + widths[i]! / 2;
+    const lr = (RING_RADII.middle + RING_RADII.frontier) / 2;
+    return { id: d.id, name: d.name, polygon: sectorPoly(i, RING_RADII.center, RING_RADII.frontier), label: [Math.cos(mid) * lr, Math.sin(mid) * lr], a0: starts[i]!, a1: starts[i]! + widths[i]!, share: d.share };
+  });
+  const idx = new Map(live.map((d, i) => [d.id, i]));
+  const downtownPoly: Vec2[] = Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2; return [Math.cos(a) * RING_RADII.center, Math.sin(a) * RING_RADII.center] as Vec2; });
+  const dt = districts.find((d) => d.id === DOWNTOWN);
+  if (dt) shapes.push({ id: DOWNTOWN, name: dt.name, polygon: downtownPoly, label: [0, -RING_RADII.plaza - 2], a0: 0, a1: 2 * Math.PI, share: 0 });
+
+  const placed: PlacedBuilding[] = [];
+  const collides = (x: number, z: number, f: number) => placed.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.footprint + f + GAP) ** 2);
+  const ghostRect: Vec2[] = [[GHOST_RECT.x0, GHOST_RECT.z0], [GHOST_RECT.x1, GHOST_RECT.z0], [GHOST_RECT.x1, GHOST_RECT.z1], [GHOST_RECT.x0, GHOST_RECT.z1]];
+
+  // big buildings first claim space; ties broken by address so order is stable
+  const order = [...buildings].sort((a, b) => b.footprint - a.footprint || (a.id < b.id ? -1 : 1));
+  for (const b of order) {
+    const rng = rngFor(b.id, seed);
+    let done = false;
+    if (b.ghost) {
+      for (let f = b.footprint; !done && f > 0.2; f *= 0.75) {
+        for (let k = 0; k < 300 && !done; k++) {
+          const x = GHOST_RECT.x0 + f + rng() * (GHOST_RECT.x1 - GHOST_RECT.x0 - 2 * f);
+          const z = GHOST_RECT.z0 + f + rng() * (GHOST_RECT.z1 - GHOST_RECT.z0 - 2 * f);
+          if (circleInPolygon(x, z, f, ghostRect) && !collides(x, z, f)) { placed.push({ id: b.id, x, z, footprint: f, district: GHOST_TOWN, ring: "ghost", ringFallback: false }); done = true; }
+        }
+      }
+      continue;
+    }
+    if (b.district === DOWNTOWN) {
+      for (let f = b.footprint; !done && f > 0.2; f *= 0.75) {
+        for (let k = 0; k < 400 && !done; k++) {
+          const r = Math.sqrt((RING_RADII.plaza + f) ** 2 + rng() * ((RING_RADII.center - f) ** 2 - (RING_RADII.plaza + f) ** 2));
+          const a = rng() * Math.PI * 2;
+          const x = Math.cos(a) * r, z = Math.sin(a) * r;
+          if (circleInPolygon(x, z, f, downtownPoly) && !collides(x, z, f)) { placed.push({ id: b.id, x, z, footprint: f, district: DOWNTOWN, ring: "center", ringFallback: false }); done = true; }
+        }
+      }
+      continue;
+    }
+    const di = idx.get(b.district);
+    if (di === undefined) continue;
+    const poly = shapes[di]!.polygon;
+    const tryBand = (r0: number, r1: number, f: number, tries: number): boolean => {
+      for (let k = 0; k < tries; k++) {
+        const r = Math.sqrt(r0 * r0 + rng() * (r1 * r1 - r0 * r0));
+        const lo = B(di, r), hi = B(di + 1, r);
+        const a = lo + rng() * (hi - lo);
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        if (circleInPolygon(x, z, f, poly) && !collides(x, z, f)) {
+          placed.push({ id: b.id, x, z, footprint: f, district: b.district, ring: b.ring, ringFallback: r0 <= RING_RADII.center + f && r1 >= RING_RADII.frontier - f });
+          return true;
+        }
+      }
+      return false;
+    };
+    const [r0, r1] = RING_BAND[b.ring === "frontier" ? "frontier" : "middle"];
+    for (let f = b.footprint; !done && f > 0.2; f *= 0.75) {
+      done = tryBand(r0 + f, r1 - f, f, 250) || tryBand(RING_RADII.center + f, RING_RADII.frontier - f, f, 250);
+    }
+  }
+
+  const roads: Vec2[][] = [];
+  for (const r of [RING_RADII.center, RING_RADII.middle]) {
+    const ring: Vec2[] = [];
+    for (let s = 0; s <= 96; s++) { const a = (s / 96) * Math.PI * 2; ring.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    roads.push(ring);
+  }
+  for (let i = 0; i < live.length; i++) {
+    const line: Vec2[] = [];
+    for (let s = 0; s <= 16; s++) { const r = RING_RADII.center + ((RING_RADII.frontier - RING_RADII.center) * s) / 16; const a = B(i, r); line.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    roads.push(line);
+  }
+
+  placed.sort((a, b) => (a.id < b.id ? -1 : 1));
+  return { seed, districts: shapes, buildings: placed, roads, ghostTown: buildings.some((b) => b.ghost) ? GHOST_RECT : null };
+}
