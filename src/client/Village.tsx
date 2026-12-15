@@ -99,24 +99,38 @@ export default function Village() {
 
   const select = useCallback((id: string | null) => sceneRef.current?.select(id), []);
 
+  const buildings = model?.buildings ?? [];
+  const hot = buildings.filter(b=>b.hot).sort((a,b)=>b.heatRatio!-a.heatRatio!);
+  const ghosts = buildings.filter(b=>b.ghost);
+  const tail = buildings.filter(b=>!b.ghost && b.ring!=="center");
+  const volume = tail.some(b=>b.metrics.volumeH24!==null) ? tail.reduce((n,b)=>n+(b.metrics.volumeH24??0),0) : null;
+  const wallets = snap ? Math.min(400,new Set(Object.values(snap.trades).flat().map(t=>t.wallet)).size) : null;
+
   return (
     <div className="village-root">
       <div ref={hostRef} className="village-canvas" data-testid="village" />
       <header className="topbar">
-        <div className="brand">
-          <h1>SolanaTown</h1>
-          <p>Every building is a Solana token. Every walker is a real wallet that just traded it.</p>
+        <h1>Solana<span>Town</span></h1>
+        {snap && <div className="totals">
+          <Stat label="Tokens" value={buildings.length} icon="M3 11L12 3L21 11V21H15V14H9V21H3Z" color="#df7644" />
+          <Stat label="Long-tail 24h" value={volume===null?"unknown":"$"+fmt(volume)} title={volume===null?"unknown":"$"+volume.toLocaleString()+" across "+tail.filter(b=>b.metrics.volumeH24!==null).length+" pools"} icon="M2 9L12 3L22 9L12 15Z M2 13L12 19L22 13V17L12 23L2 17Z" color="#f5b526"/>
+          <Stat label="Hot" value={hot.length} icon="M12 2Q24 13 18 20Q12 25 6 20Q1 16 7 8L9 13Q13 9 12 2Z" color="#ff5428"/>
+          <Stat label="Ghosts" value={ghosts.length} icon="M4 21V10A8 8 0 0 1 20 10V21L16 18L12 21L8 18Z M9 10V12 M15 10V12" color="#bbb3ca"/>
+          <Stat label="Villagers" value={wallets??"unknown"} icon="M7 8A5 5 0 1 1 17 8A5 5 0 1 1 7 8 M3 22Q3 14 12 14T21 22Z" color="#549fba"/>
+        </div>}
+        <WalletHouse scene={scene} tokens={snap?.tokens ?? null} />
+      </header>
+      {snap && <>
+        <div className="statusline num">
+          Snapshot {new Date(snap.generatedAt).toLocaleTimeString()} · Tracking since {snap.tracking.since ? new Date(snap.tracking.since).toLocaleString() : "unknown"} · {snap.tracking.tokens} tokens
         </div>
         <nav className="topnav">
+          <button onClick={()=>{select(null); scene?.overview();}}>Village</button>
+          <button disabled={!hot.length} onClick={()=>select(hot[0]!.id)}>Hottest</button>
+          <button disabled={!ghosts.length} onClick={()=>select(ghosts[0]!.id)}>Ghost Town</button>
           <a href="/almanac">Almanac</a>
-          <WalletHouse scene={scene} tokens={snap?.tokens ?? null} />
         </nav>
-      </header>
-      {snap && (
-        <div className="statusline num">
-          {snap.tokens.length} tokens · {Object.values(snap.trades).reduce((s, t) => s + t.length, 0)} recent trades · snapshot {new Date(snap.generatedAt).toLocaleTimeString()} · tracking since {snap.tracking.since ? new Date(snap.tracking.since).toLocaleString() : "now"} ({snap.tracking.tokens} tokens)
-        </div>
-      )}
+      </>}
       {!snap && !error && <div className="loading">Surveying the long tail…</div>}
       {error && <div className="loading error" role="alert">Couldn&apos;t load the village: {error}. Retrying every 45s.</div>}
       {model && <Legend districts={model.districts} />}
@@ -126,8 +140,15 @@ export default function Village() {
   );
 }
 
+function Stat({icon,color,label,value,title}:{icon:string;color:string;label:string;value:string|number;title?:string}) {
+  return <div title={title??(label+" · "+value)}>
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} fill={color} stroke="#643d25" strokeWidth="1.6" strokeLinejoin="round"/></svg>
+    <span>{label}<b className="num">{value}</b></span>
+  </div>;
+}
+
 function Tooltip({ hover }: { hover: Hover }) {
-  const style = { left: hover.x + 16, top: hover.y + 16 };
+  const style = { left: Math.max(4,Math.min(window.innerWidth-308, hover.x+16)), top: Math.max(4,Math.min(window.innerHeight-300,hover.y+16)) };
   if (hover.v) {
     return (
       <div className="tooltip" style={style}>
@@ -146,11 +167,12 @@ function Tooltip({ hover }: { hover: Hover }) {
     <div className="tooltip" style={style}>
       <div className="tt-title">{b.symbol} <span className="tt-sub">{b.name}</span></div>
       <dl>
+        <dt>Roof · district</dt><dd>{b.district}</dd>
         <dt>Height · liquidity</dt><dd className="num">{u(m.liquidityUsd)}</dd>
         <dt>Cracks · top-10 hold</dt><dd className="num">{m.top10Pct === null ? "unknown" : `${m.top10Pct.toFixed(1)}%`}</dd>
-        <dt>Heat · 1h vs own 23h</dt><dd className="num">{b.heatRatio === null ? "no baseline" : `${b.heatRatio.toFixed(2)}×`}{b.hot ? " · hot" : ""}</dd>
+        <dt>Heat · 1h vs prior baseline</dt><dd className="num">{b.heatRatio === null ? "unknown" : `${b.heatRatio.toFixed(2)}×`}{b.hot ? " · hot" : ""}</dd>
         <dt>Volume 1h / 24h</dt><dd className="num">{u(m.volumeH1)} / {u(m.volumeH24)}</dd>
-        <dt>Buys / sells 1h</dt><dd className="num">{m.buysH1 ?? "?"} / {m.sellsH1 ?? "?"}</dd>
+        <dt>Buys / sells 1h</dt><dd className="num">{m.buysH1 ?? "unknown"} / {m.sellsH1 ?? "unknown"}</dd>
         <dt>Age{b.scaffolding ? " · scaffolding" : ""}</dt><dd className="num">{m.ageHours === null ? "unknown" : m.ageHours < 48 ? `${m.ageHours.toFixed(1)}h` : `${(m.ageHours / 24).toFixed(0)}d`}</dd>
         <dt>FDV</dt><dd className="num">{u(m.fdvUsd)}</dd>
         {b.boarded && (<><dt>Boarded door</dt><dd>{b.securityFlags.join("; ")}</dd></>)}

@@ -26,6 +26,10 @@ describe("heat ratio is relative to the token's own baseline", () => {
     expect(heatRatio(young)).toBeCloseTo(4, 5);
     expect(heatRatio(token({ ageHours: 1.1, volume: { h1: 10_000, h24: 10_000 } }))).toBeNull();
   });
+  it("never turns a missing or zero baseline into a numeric spike", () => {
+    expect(heatRatio(token({volume:{h1:4500,h24:4500}}))).toBeNull();
+    expect(heatRatio(token({ageHours:null,volume:{h1:4500,h24:4600}}))).toBeNull();
+  });
   it("missing volume gives null, not 0", () => {
     expect(heatRatio(token({ volume: { h1: null } }))).toBeNull();
   });

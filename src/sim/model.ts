@@ -58,7 +58,7 @@ export function primaryCategory(t: TokenSnap): { id: string; name: string; kind:
   if (narrative) return { ...narrative, kind: "narrative" };
   const lp = cats.find((c) => LAUNCHPAD_IDS.test(c.id));
   if (lp) return { ...lp, kind: "launchpad" };
-  return { id: UNCATEGORIZED, name: t.info ? "No CoinGecko category" : "Not yet classified", kind: "uncategorized" };
+  return { id: t.info ? UNCATEGORIZED : "unknown", name: t.info ? "No CoinGecko category" : "Not yet classified", kind: "uncategorized" };
 }
 
 /**
@@ -68,11 +68,12 @@ export function primaryCategory(t: TokenSnap): { id: string; name: string; kind:
 export function heatRatio(t: Pick<TokenSnap, "volume" | "ageHours">): number | null {
   const h1 = t.volume.h1, h24 = t.volume.h24;
   if (h1 === null || h24 === null) return null;
-  const span = Math.min(24, t.ageHours ?? 24);
+  if (t.ageHours === null) return null;
+  const span = Math.min(24, t.ageHours);
   const baselineHours = span - 1;
   if (baselineHours < 0.25) return null; // too young to have a baseline
   const baseline = Math.max(0, h24 - h1) / baselineHours;
-  if (baseline <= 0) return h1 > 0 ? HEAT.maxVisualRatio : null;
+  if (baseline <= 0) return null;
   return h1 / baseline;
 }
 
@@ -137,9 +138,9 @@ export function buildModel(tokens: TokenSnap[], maxDistricts = 7): { buildings: 
     e.n++;
     vol.set(p.id, e);
   }
-  const ranked = [...vol.entries()].filter(([id]) => id !== UNCATEGORIZED).sort((a, b) => b[1].v - a[1].v || a[0].localeCompare(b[0]));
+  const ranked = [...vol.entries()].filter(([id]) => id !== UNCATEGORIZED && id !== "unknown").sort((a, b) => b[1].v - a[1].v || a[0].localeCompare(b[0]));
   const keep = new Set(ranked.slice(0, maxDistricts).map(([id]) => id));
-  const districtOf = (id: string) => (id === UNCATEGORIZED ? UNCATEGORIZED : keep.has(id) ? id : OTHER);
+  const districtOf = (id: string) => (id === UNCATEGORIZED || id === "unknown" ? id : keep.has(id) ? id : OTHER);
 
   const dmap = new Map<string, District>();
   const total = [...vol.values()].reduce((s, e) => s + e.v, 0);

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Every building is a Solana token, every walker a wallet that just traded it. Risk verdicts, ghost towns and a daily almanac from CoinGecko on-chain data.",
 };
 
-export const viewport: Viewport = { themeColor: "#0e0d16" };
+export const viewport: Viewport = { themeColor: "#fff4d6" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

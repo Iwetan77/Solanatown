@@ -10,18 +10,16 @@ import type { Building, District } from "@/sim/model";
 import { DOWNTOWN, GHOST_TOWN } from "@/sim/model";
 import type { Layout, PlacedBuilding } from "@/sim/layout";
 import { RING_RADII } from "@/sim/layout";
-import { makeNoise2D } from "@/sim/noise";
+import { landscape } from "./landscape";
 import { hashString } from "@/sim/rng";
 import { sizeForUsd, VillageSim, type V2 } from "@/sim/agents";
 import { emberRate, emit, FlowField, ParticlePool, pulse, type Emitter } from "@/sim/particles";
 import type { TradeLite } from "@/shared/types";
 
-export const DISTRICT_COLORS = ["#6f8a6a", "#8f6a86", "#6a7fa3", "#a07c58", "#6d9198", "#9a7d64", "#7f6fa3", "#6b8f7c", "#a0686f", "#88905e"];
-const WALLS = ["#e8d6bd", "#d9c4b4", "#cfd3dc", "#e2cfa6", "#c9d8d2", "#e5c9b5", "#d6cde5", "#cfe0cf", "#e8c4c4", "#dfe0b8"];
-
+export const DISTRICT_COLORS = ["#d85a3d", "#368aca", "#f5a72e", "#a055b2", "#1ba998", "#eb7060", "#5988ba", "#d9752e", "#829448", "#ba517d"];
 export function districtColor(id: string, idx: number): string {
-  if (id === DOWNTOWN) return "#b8a98f";
-  if (id === GHOST_TOWN) return "#55585f";
+  if (id === DOWNTOWN) return "#df4930";
+  if (id === GHOST_TOWN) return "#606a75";
   return DISTRICT_COLORS[idx % DISTRICT_COLORS.length]!;
 }
 
@@ -34,51 +32,26 @@ export type SceneEvents = {
 const SHAPES = 3;
 const DT = 1 / 60;
 
-function windowTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 64; c.height = 128;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#000"; g.fillRect(0, 0, 64, 128);
-  for (let y = 10; y < 120; y += 22) for (let x = 8; x < 60; x += 20) {
-    const lit = ((x * 7 + y * 13) % 5) !== 0;
-    g.fillStyle = lit ? "#ffd38a" : "#1a1410";
-    g.fillRect(x, y, 10, 12);
+function gable() {
+  const tri = new THREE.Shape();
+  tri.moveTo(-.95,0); tri.lineTo(0,.83); tri.lineTo(.95,0); tri.closePath();
+  return new THREE.ExtrudeGeometry(tri,{depth:1.85,bevelEnabled:false}).translate(0,0,-.925);
+}
+
+function facade() {
+  const panes: THREE.BufferGeometry[] = [];
+  for (const x of [-.48,.48]) {
+    for (const y of [.38,.78]) {
+      panes.push(new THREE.BoxGeometry(.26,.19,.04).translate(x,y,.76));
+      panes.push(new THREE.BoxGeometry(.04,.19,.26).translate(.76,y,x));
+    }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.NearestFilter;
-  return t;
-}
-
-function skyTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 4; c.height = 256;
-  const g = c.getContext("2d")!;
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, "#120f26");
-  grad.addColorStop(0.45, "#2c2347");
-  grad.addColorStop(0.72, "#6b3f5e");
-  grad.addColorStop(0.9, "#d27a5c");
-  grad.addColorStop(1, "#f0a46c");
-  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-/** building base geometries, bottom at y=0, unit height */
-function shapeGeometry(k: number): THREE.BufferGeometry {
-  let g: THREE.BufferGeometry;
-  if (k === 0) g = new THREE.BoxGeometry(1.5, 1, 1.5);
-  else if (k === 1) g = new THREE.CylinderGeometry(0.62, 0.8, 1, 4, 1).rotateY(Math.PI / 4);
-  else g = new THREE.CylinderGeometry(0.8, 0.85, 1, 6, 1);
-  g.translate(0, 0.5, 0);
-  return g;
+  return mergeGeometries(panes);
 }
 
 export class VillageScene {
   readonly renderer: THREE.WebGLRenderer;
+  private labelsDirty=true;
   private labels: CSS2DRenderer;
   private scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -107,8 +80,8 @@ export class VillageScene {
   private last = 0;
   private acc = 0;
   private t = 0;
-  private windowTex = windowTexture();
-  private mats: Record<string, THREE.Material> = {};
+  private land = landscape();
+
   readonly frameTimes: number[] = [];
   private disposed = false;
   private youHouse: THREE.Group | null = null;
@@ -117,11 +90,9 @@ export class VillageScene {
   private hoverThrottle = 0;
 
   constructor(private host: HTMLElement, private events: SceneEvents, opts: { antialias?: boolean } = {}) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias ?? true, powerPreference: "high-performance", preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ antialias: opts.antialias ?? true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(host.clientWidth, host.clientHeight);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.35;
     this.renderer.info.autoReset = false;
     host.appendChild(this.renderer.domElement);
     this.labels = new CSS2DRenderer();
@@ -129,31 +100,24 @@ export class VillageScene {
     Object.assign(this.labels.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
     host.appendChild(this.labels.domElement);
 
-    this.scene.background = skyTexture();
-    this.scene.fog = new THREE.Fog("#4a3456", 140, 320);
-    this.camera = new THREE.PerspectiveCamera(30, host.clientWidth / host.clientHeight, 1, 900);
-    this.camera.position.set(62, 70, 98);
+    this.scene.background = new THREE.Color("#bce9f2");
+    this.scene.fog = new THREE.Fog("#caf0e0", 160, 258);
+    this.camera = new THREE.PerspectiveCamera(32, host.clientWidth / host.clientHeight, 1, 460);
+    this.camera.position.set(39, 92, 102);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(9, 0, 2);
+    this.controls.target.set(4, 0, -3);
+    this.controls.addEventListener("change",()=>{this.labelsDirty=true;});
     this.controls.enableDamping = true;
     this.controls.minPolarAngle = 0.45;
-    this.controls.maxPolarAngle = 1.28;
+    this.controls.maxPolarAngle = 1.08;
     this.controls.minDistance = 22;
-    this.controls.maxDistance = 300;
+    this.controls.maxDistance = 198;
     this.controls.screenSpacePanning = false;
 
-    this.scene.add(new THREE.HemisphereLight("#c4bcf0", "#5a4032", 1.9));
-    const sun = new THREE.DirectionalLight("#ffb37a", 2.6);
-    sun.position.set(-120, 60, 80);
-    this.scene.add(sun);
-    const rim = new THREE.DirectionalLight("#7a86ff", 0.6);
-    rim.position.set(100, 80, -120);
-    this.scene.add(rim);
-
-    this.mats.wall = new THREE.MeshLambertMaterial({ emissiveMap: this.windowTex, emissive: new THREE.Color("#ffb860"), emissiveIntensity: 0.9, flatShading: true });
-    this.mats.ghost = new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.82 });
-    this.mats.roof = new THREE.MeshLambertMaterial({ flatShading: true });
-
+    this.scene.add(new THREE.HemisphereLight("#fff8ef", "#ffe2cf", 1.76));
+    const sun = new THREE.DirectionalLight("#fff2cc", 2.26);
+    sun.position.set(-72, 108, 54);
+    this.scene.add(sun, this.land.group);
     this.scene.add(this.dynamic);
 
     const capsule = new THREE.CapsuleGeometry(0.22, 0.42, 2, 6).translate(0, 0.43, 0);
@@ -174,7 +138,7 @@ export class VillageScene {
     this.emberPts = this.makePoints(this.embers, THREE.AdditiveBlending, 0.42);
     this.softPts = this.makePoints(this.soft, THREE.NormalBlending, 0.65);
 
-    this.buildTerrain();
+
 
     const el = this.renderer.domElement;
     el.addEventListener("pointermove", this.onMove);
@@ -198,64 +162,16 @@ export class VillageScene {
     return pts;
   }
 
-  private terrain: THREE.Mesh | null = null;
-  private buildTerrain(): void {
-    const noise = makeNoise2D(21);
-    const geo = new THREE.PlaneGeometry(420, 420, 140, 140).rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position!;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const r = Math.hypot(x, z);
-      const inGhost = x > 50 && x < 82 && Math.abs(z) < 17;
-      const edge = inGhost ? 0 : Math.min(1, Math.max(0, (r - 51) / 36));
-      const y = (noise(x * 0.025, z * 0.025) * 0.5 + 0.5) * 9 * edge * edge + noise(x * 0.12, z * 0.12) * 0.12 - 0.05;
-      pos.setY(i, y);
-    }
-    geo.computeVertexNormals();
-    geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(0.2), 3));
-    this.terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-    this.scene.add(this.terrain);
-  }
-
-  /** tint terrain vertices by district sector */
-  private tintTerrain(layout: Layout, districts: District[]): void {
-    if (!this.terrain) return;
-    const geo = this.terrain.geometry;
-    const pos = geo.attributes.position!;
-    const col = geo.attributes.color as THREE.BufferAttribute;
-    const base = new THREE.Color("#4a4250"), far = new THREE.Color("#3d3446"), ghost = new THREE.Color("#4b4d4c"), down = new THREE.Color("#7a6c5c");
-    const tints = new Map<string, THREE.Color>();
-    layout.districts.forEach((d) => {
-      const i = districts.findIndex((x) => x.id === d.id);
-      tints.set(d.id, new THREE.Color(districtColor(d.id, i)).lerp(base, 0.2));
-    });
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const r = Math.hypot(x, z);
-      let c = far;
-      if (x > 52 && x < 80 && Math.abs(z) < 15) c = ghost;
-      else if (r < RING_RADII.center) c = down;
-      else if (r < RING_RADII.frontier + 1.5) {
-        const a = Math.atan2(z, x);
-        const hit = layout.districts.find((d) => {
-          if (d.id === DOWNTOWN) return false;
-          let aa = a;
-          while (aa < d.a0) aa += Math.PI * 2;
-          return aa < d.a1;
-        });
-        c = hit ? tints.get(hit.id)! : base;
-      }
-      col.setXYZ(i, c.r, c.g, c.b);
-    }
-    col.needsUpdate = true;
-  }
-
   private clearDynamic(): void {
     for (const o of [...this.dynamic.children]) {
       this.dynamic.remove(o);
       o.traverse((n) => {
         if (n instanceof CSS2DObject) n.element.remove();
-        if ((n as THREE.Mesh).geometry) (n as THREE.Mesh).geometry.dispose();
+        if (n instanceof THREE.Mesh) {
+          n.geometry.dispose();
+          n.material.dispose();
+          if(n instanceof THREE.InstancedMesh) n.dispose();
+        }
       });
     }
     this.buildingMeshes = [];
@@ -265,113 +181,80 @@ export class VillageScene {
   /** (Re)build everything that depends on the snapshot. */
   setVillage(buildings: Building[], districts: District[], layout: Layout, trades: Record<string, TradeLite[]>): void {
     this.clearDynamic();
+    this.labelsDirty=true;
     this.byId.clear();
     const placedById = new Map(layout.buildings.map((p) => [p.id, p]));
     const dIndex = new Map(districts.map((d, i) => [d.id, i]));
     const live = buildings.filter((b) => placedById.has(b.id));
     for (const b of live) this.byId.set(b.id, { building: b, placed: placedById.get(b.id)! });
-    this.tintTerrain(layout, districts);
-    this.buildRoads(layout);
+    this.land.paint(layout,districts,this.byId);
 
-    // buildings: one instanced mesh per (shape × alive/ghost)
-    const groups = new Map<string, Building[]>();
-    for (const b of live) {
-      const shape = b.district === DOWNTOWN ? 1 : hashString(b.district) % SHAPES;
-      const key = `${shape}|${b.ghost ? "g" : "a"}`;
-      (groups.get(key) ?? groups.set(key, []).get(key)!).push(b);
-    }
-    const roofs: Array<{ p: PlacedBuilding; b: Building; w: number }> = [];
-    for (const [key, list] of groups) {
-      const [shapeS, kind] = key.split("|");
-      const shape = Number(shapeS);
-      const mesh = new THREE.InstancedMesh(shapeGeometry(shape), kind === "g" ? this.mats.ghost! : this.mats.wall!, list.length);
-      const ids: string[] = [];
-      list.forEach((b, i) => {
-        const p = placedById.get(b.id)!;
-        const w = p.footprint * 1.05;
-        const rot = (hashString(b.id) % 4) * (Math.PI / 2) + (b.ghost ? ((hashString(b.id) % 7) - 3) * 0.04 : 0);
-        this.dummy.position.set(p.x, 0, p.z);
-        this.dummy.rotation.set(b.ghost ? ((hashString(b.id) % 5) - 2) * 0.03 : 0, rot, 0);
-        this.dummy.scale.set(w, b.height, w);
+    // Local transforms keep roofs, trim and openings attached even on leaning ghosts.
+    const part = (geometry: THREE.BufferGeometry, list: Building[], mount: (b:Building,w:number)=>string, pickable=false) => {
+      if (!list.length) return;
+      const mesh = new THREE.InstancedMesh(geometry,new THREE.MeshLambertMaterial({flatShading:true}),list.length);
+      const basis = new THREE.Object3D();
+      list.forEach((b,i)=>{
+        const p=placedById.get(b.id)!;
+        basis.position.set(p.x,0,p.z);
+        basis.rotation.set(0,orientation(b),b.ghost?.19:0,"YXZ");
+        basis.updateMatrix();
+        this.dummy.position.set(0,0,0);
+        this.dummy.rotation.set(0,0,0);
+        this.dummy.scale.set(p.footprint,b.height,p.footprint);
+        const color=mount(b,p.footprint);
         this.dummy.updateMatrix();
-        mesh.setMatrixAt(i, this.dummy.matrix);
-        const di = dIndex.get(b.district) ?? 0;
-        this.tmpColor.set(b.ghost ? "#5d6068" : WALLS[di % WALLS.length]!);
-        mesh.setColorAt(i, this.tmpColor);
-        ids.push(b.id);
-        if (shape === 0 && !b.ghost) roofs.push({ p, b, w });
+        mesh.setMatrixAt(i,basis.matrix.multiply(this.dummy.matrix));
+        mesh.setColorAt(i,this.tmpColor.set(color));
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
       this.dynamic.add(mesh);
-      this.buildingMeshes.push({ mesh, ids });
+      if(pickable) this.buildingMeshes.push({mesh,ids:list.map(b=>b.id)});
+    };
+    part(new THREE.BoxGeometry(1.5,1,1.5).translate(0,.5,0),live,
+      b=>b.ghost?"#a5a59f":["#ffebc0","#ffce91","#fce6ad"][shapeOf(b)]!,true);
+    for(let k=0;k<SHAPES;k++) {
+      const list=live.filter(b=>shapeOf(b)===k);
+      const roof=k===1 ? new THREE.ConeGeometry(1.32,1.24,4).rotateY(Math.PI/4).translate(0,.62,0) : gable();
+      part(roof,list,(b,w)=>{
+        this.dummy.position.y=b.height;
+        this.dummy.scale.set(w,w*(k===2?1.35:1),w);
+        return districtColor(b.district,dIndex.get(b.district)??0);
+      },true);
     }
-
-    // roofs on the box houses (pyramid), tinted by district
-    if (roofs.length) {
-      const roofGeo = new THREE.ConeGeometry(1.15, 0.7, 4).rotateY(Math.PI / 4).translate(0, 0.35, 0);
-      const rm = new THREE.InstancedMesh(roofGeo, this.mats.roof!, roofs.length);
-      roofs.forEach(({ p, b, w }, i) => {
-        this.dummy.position.set(p.x, b.height * 1, p.z);
-        this.dummy.rotation.set(0, (hashString(b.id) % 4) * (Math.PI / 2), 0);
-        this.dummy.scale.set(w, Math.max(0.6, w * 0.8), w);
-        this.dummy.updateMatrix();
-        rm.setMatrixAt(i, this.dummy.matrix);
-        rm.setColorAt(i, this.tmpColor.set(districtColor(b.district, dIndex.get(b.district) ?? 0)).multiplyScalar(0.8));
-      });
-      this.dynamic.add(rm);
-    }
+    part(new THREE.BoxGeometry(1.68,.11,1.68),live,(b,w)=>{
+      this.dummy.position.y=b.height-.04;
+      this.dummy.scale.set(w,1,w);
+      return b.ghost?"#55555b":"#975037";
+    });
+    part(facade(),live,b=>b.ghost?"#393743":"#49708a");
+    part(new THREE.BoxGeometry(.26,.76,.27),live.filter(b=>shapeOf(b)===0&&!b.ghost),(b,w)=>{
+      this.dummy.position.set(.39*w,b.height+.57*w,-.3*w);
+      this.dummy.scale.setScalar(w);
+      return "#a35a3b";
+    });
 
     // doors, boarded planks, cracks, scaffolding
-    const doorGeo = new THREE.BoxGeometry(0.32, 0.5, 0.06).translate(0, 0.25, 0);
-    const doors = new THREE.InstancedMesh(doorGeo, new THREE.MeshLambertMaterial({ color: "#2a1d18" }), live.length);
-    const plankGeo = mergeGeometries([
-      new THREE.BoxGeometry(0.62, 0.09, 0.05).rotateZ(0.6).translate(0, 0.27, 0.05),
-      new THREE.BoxGeometry(0.62, 0.09, 0.05).rotateZ(-0.6).translate(0, 0.27, 0.05),
-    ])!;
-    const boarded = live.filter((b) => b.boarded);
-    const planks = new THREE.InstancedMesh(plankGeo, new THREE.MeshLambertMaterial({ color: "#c08a4e" }), Math.max(1, boarded.length));
-    planks.count = boarded.length;
+    part(new THREE.BoxGeometry(.39,.55,.08).translate(0,.275,.77),live,() => "#693f2c");
+    const plankGeo = mergeGeometries([-.65,.65].map(a =>
+      new THREE.BoxGeometry(.63,.105,.06).rotateZ(a).translate(0,.28,.84)));
+    part(plankGeo,live.filter(b=>b.boarded),()=>"#d69a58");
     const crackGeo = new THREE.BufferGeometry();
     crackGeo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0.08, 0.25, 0, -0.05, 0.25, 0, 0.08, 0.25, 0, 0.02, 0.5, 0, -0.05, 0.25, 0, 0.02, 0.5, 0, 0.12, 0.72, 0, -0.02, 0.5, 0], 3));
     crackGeo.computeVertexNormals();
-    const crackCount = live.reduce((s, b) => s + (b.crackLevel ?? 0), 0);
-    const cracks = new THREE.InstancedMesh(crackGeo, new THREE.MeshBasicMaterial({ color: "#1b120e", side: THREE.DoubleSide }), Math.max(1, crackCount));
-    cracks.count = crackCount;
-    const scaff = live.filter((b) => b.scaffolding && !b.ghost);
-    const scaffMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1, 1.8, 1, 3, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: "#d9b77e", wireframe: true, transparent: true, opacity: 0.55 }), Math.max(1, scaff.length));
-    scaffMesh.count = scaff.length;
-    let pi = 0, ci = 0, si = 0;
-    live.forEach((b, i) => {
-      const p = placedById.get(b.id)!;
-      const rot = (hashString(b.id) % 4) * (Math.PI / 2);
-      const w = p.footprint * 1.05;
-      // door on the face pointing outward (+z of the rotated building)
-      const face = (shapeOf(b) === 0 ? 0.75 : 0.72) * w;
-      const dx = Math.sin(rot) * face, dz = Math.cos(rot) * face;
-      this.dummy.position.set(p.x + dx, 0, p.z + dz);
-      this.dummy.rotation.set(0, rot, 0);
-      this.dummy.scale.set(Math.max(1, w * 0.8), Math.max(1, w * 0.8), 1);
-      this.dummy.updateMatrix();
-      doors.setMatrixAt(i, this.dummy.matrix);
-      if (b.boarded) planks.setMatrixAt(pi++, this.dummy.matrix);
-      for (let k = 0; k < (b.crackLevel ?? 0); k++) {
-        const h = b.height * (0.25 + 0.22 * k);
-        this.dummy.position.set(p.x + Math.sin(rot) * (face + 0.01) + Math.cos(rot) * (k - 1) * 0.35 * w, h - 0.2, p.z + Math.cos(rot) * (face + 0.01) - Math.sin(rot) * (k - 1) * 0.35 * w);
-        this.dummy.scale.set(w * 1.2, Math.min(b.height * 0.4, 1.6 * w), 1);
-        this.dummy.updateMatrix();
-        cracks.setMatrixAt(ci++, this.dummy.matrix);
-      }
-      if (b.scaffolding && !b.ghost) {
-        this.dummy.position.set(p.x, 0, p.z);
-        this.dummy.rotation.set(0, rot, 0);
-        this.dummy.scale.set(w, b.height + 0.4, w);
-        this.dummy.updateMatrix();
-        scaffMesh.setMatrixAt(si++, this.dummy.matrix);
-      }
-    });
-    this.dynamic.add(doors, planks, cracks, scaffMesh);
+    for(let i=0;i<3;i++){
+      const damaged=live.filter(b=>(b.crackLevel??0)>i);
+      part(crackGeo.clone(),damaged,(b,w)=>{
+        this.dummy.position.set((i-1)*.36*w,.52*b.height,.8*w);
+        this.dummy.scale.set(w,b.height*.63,w);
+        return "#43271c";
+      });
+    }
+    const frame=mergeGeometries([
+      ...[-.86,.86].map(x=>new THREE.BoxGeometry(.08,1.2,.08).translate(x,.6,.85)),
+      ...[.3,.75,1.1].map(y=>new THREE.BoxGeometry(1.94,.06,.11).translate(0,y,.85)),
+      new THREE.BoxGeometry(1.9,.06,.08).rotateZ(.46).translate(0,.6,.86)
+    ]);
+    part(frame,live.filter(b=>b.scaffolding),()=>"#b47937");
 
     // heat rings (pulsed every frame) + emitters
     this.hotList = [];
@@ -400,8 +283,8 @@ export class VillageScene {
       const el = document.createElement("div");
       el.className = "district-label";
       el.dataset.kind = district.kind;
-      const pct = district.id === DOWNTOWN ? `${district.count} majors` : `${(district.share * 100).toFixed(1)}% of long-tail vol`;
-      el.innerHTML = `<b>${escapeHtml(district.name)}</b><span class="num">${pct}</span>`;
+      const pct = district.id === DOWNTOWN ? `${district.count} majors` : `${(district.share * 100).toFixed(1)}% · 24h`;
+      el.innerHTML = `<b>${escapeHtml(district.id===DOWNTOWN?"Downtown":district.name)}</b><span class="num">${pct}</span>`;
       const obj = new CSS2DObject(el);
       obj.position.set(d.label[0], 3, d.label[1]);
       this.dynamic.add(obj);
@@ -411,33 +294,22 @@ export class VillageScene {
       el.className = "district-label";
       el.dataset.kind = "ghost";
       const n = live.filter((b) => b.ghost).length;
-      el.innerHTML = `<b>Ghost Town</b><span class="num">${n} with collapsed liquidity</span>`;
+      el.innerHTML = `<b>Ghost Town</b><span class="num">${n} ghosts</span>`;
       const obj = new CSS2DObject(el);
       obj.position.set((layout.ghostTown.x0 + layout.ghostTown.x1) / 2, 4, layout.ghostTown.z0 - 3);
       this.dynamic.add(obj);
     }
 
     this.spawnVillagers(trades);
-    if (this.selected && !this.byId.has(this.selected)) this.select(null);
-  }
-
-  private buildRoads(layout: Layout): void {
-    const quads: number[] = [];
-    const push = (pts: [number, number][], w: number) => {
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [x0, z0] = pts[i]!, [x1, z1] = pts[i + 1]!;
-        const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
-        const nx = (-dz / l) * w, nz = (dx / l) * w;
-        quads.push(x0 + nx, 0.03, z0 + nz, x0 - nx, 0.03, z0 - nz, x1 + nx, 0.03, z1 + nz, x0 - nx, 0.03, z0 - nz, x1 - nx, 0.03, z1 - nz, x1 + nx, 0.03, z1 + nz);
+    if (this.selected) {
+      const selected=this.byId.get(this.selected);
+      if(!selected) this.select(null);
+      else {
+        this.selectionRing.position.set(selected.placed.x,.08,selected.placed.z);
+        this.sim.setFocus(this.selected,this.doorOf(selected),34);
+        this.events.onSelect(selected);
       }
-    };
-    layout.roads.forEach((r, i) => push(r, i < 2 ? 0.55 : 0.3));
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(quads, 3));
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#6b5a4a", side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false }));
-    mesh.renderOrder = 1;
-    this.dynamic.add(mesh);
+    }
   }
 
   /** one villager per wallet, from that wallet's most recent real trade on a visible building */
@@ -466,7 +338,7 @@ export class VillageScene {
   }
 
   doorOf(p: Pick): V2 {
-    const rot = (hashString(p.building.id) % 4) * (Math.PI / 2);
+    const rot = orientation(p.building);
     const face = p.placed.footprint * 1.05 + 0.7;
     return { x: p.placed.x + Math.sin(rot) * face, z: p.placed.z + Math.cos(rot) * face };
   }
@@ -490,7 +362,12 @@ export class VillageScene {
     return targets;
   }
 
+  overview() {
+    this.focusAnim={from:this.controls.target.clone(), to:new THREE.Vector3(4,0,-3), camFrom:this.camera.position.clone(), camTo:new THREE.Vector3(39,92,102),t:0};
+  }
+
   select(id: string | null): void {
+    this.labelsDirty=true;
     this.selected = id;
     const p = id ? this.byId.get(id) : undefined;
     if (!p) {
@@ -505,7 +382,8 @@ export class VillageScene {
     this.sim.setFocus(id, this.doorOf(p), 34);
     const to = new THREE.Vector3(p.placed.x, p.building.height * 0.4, p.placed.z);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    const dist = Math.min(80, Math.max(52, this.camera.position.distanceTo(this.controls.target) * 0.75));
+    const dist = Math.min(44, Math.max(30, this.camera.position.distanceTo(this.controls.target) * 0.75));
+    if (this.host.clientWidth > 760) to.addScaledVector(new THREE.Vector3(dir.z,0,-dir.x).normalize(),dist*.14);
     this.focusAnim = { from: this.controls.target.clone(), to, camFrom: this.camera.position.clone(), camTo: to.clone().add(dir.multiplyScalar(dist)), t: 0 };
     this.events.onSelect(p);
   }
@@ -550,6 +428,7 @@ export class VillageScene {
 
   private onResize = () => {
     const w = this.host.clientWidth, h = this.host.clientHeight;
+    this.labelsDirty=true;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -566,6 +445,7 @@ export class VillageScene {
   private loop = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
+    if (!this.byId.size) {this.last=now; return;}
     const frameDt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const start = performance.now();
@@ -600,7 +480,7 @@ export class VillageScene {
     this.controls.update();
     if (this.selectionRing.visible) (this.selectionRing.material as THREE.MeshBasicMaterial).opacity = 0.65 + 0.3 * Math.sin(this.t * 3);
 
-    if (++this.hoverThrottle % 3 === 0) {
+    if (this.pointer.x >= -2 && ++this.hoverThrottle % 3 === 0) {
       const b = this.raycastBuilding();
       const v = b ? null : this.raycastVillager();
       this.events.onHover(b, v, this.pointerPx.x, this.pointerPx.y);
@@ -609,7 +489,17 @@ export class VillageScene {
 
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+    if(this.labelsDirty) {
+    this.labelsDirty=false;
     this.labels.render(this.scene, this.camera);
+    const boxes:DOMRect[]=[];
+    for(const el of this.labels.domElement.querySelectorAll<HTMLElement>(".district-label")){
+      const box=el.getBoundingClientRect();
+      const hide=!!this.selected || boxes.some(r=>box.left<r.right+5&&box.right>r.left-5&&box.top<r.bottom+4&&box.bottom>r.top-4);
+      el.style.visibility=hide?"hidden":"visible";
+      if(!hide) boxes.push(box);
+    }
+    }
     this.frameTimes.push(performance.now() - start);
     if (this.frameTimes.length > 600) this.frameTimes.shift();
   };
@@ -693,11 +583,14 @@ export class VillageScene {
     window.removeEventListener("resize", this.onResize);
     this.controls.dispose();
     this.clearDynamic();
+    this.land.tex.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labels.domElement.remove();
   }
 }
+
+function orientation(b: Building) { return ((hashString(b.id) % 5)-2)*.16; }
 
 function shapeOf(b: Building): number {
   return b.district === DOWNTOWN ? 1 : hashString(b.district) % SHAPES;

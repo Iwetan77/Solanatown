@@ -10,7 +10,7 @@ test("village renders, is instanced, and logs no errors", async ({ page }) => {
   expect(info.buildings).toBeGreaterThanOrEqual(150);
   expect(info.calls).toBeLessThan(80);
 
-  const png = PNG.sync.read(await page.screenshot());
+  const png = PNG.sync.read(await page.screenshot({path:"test-results/village.png"}));
   let sum = 0, sum2 = 0;
   const n = png.width * png.height;
   for (let i = 0; i < png.data.length; i += 4) {

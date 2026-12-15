@@ -6,25 +6,29 @@ import { districtColor } from "./scene";
 
 /** Every visual → the metric behind it. If it isn't here, it isn't drawn. */
 export function Legend({ districts }: { districts: District[] }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   return (
     <aside className={`legend ${open ? "" : "closed"}`} aria-label="How to read the village">
       <button className="legend-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {open ? "Hide key" : "How to read the village"}
+        {open ? "Close field guide" : "Field guide"}
       </button>
       {open && (
         <>
+          <p>Pick a token house for its Town Hall. Drag to orbit, right-drag to pan and scroll to zoom.</p>
           <ul className="key">
+            <li><Swatch kind="height" /><span><b>Roof &amp; style</b> district. The campfire marks Downtown.</span></li>
             <li><Swatch kind="height" /><span><b>Height</b> liquidity of the main pool (log scale)</span></li>
             <li><Swatch kind="crack" /><span><b>Cracks</b> top-10 holders own ≥{CRACKS.levels[0]}% / {CRACKS.levels[1]}% / {CRACKS.levels[2]}% of supply</span></li>
             <li><Swatch kind="board" /><span><b>Boarded door</b> mint or freeze authority still on, or honeypot flag</span></li>
             <li><Swatch kind="scaffold" /><span><b>Scaffolding</b> pool younger than {RINGS.frontierAgeHours}h</span></li>
-            <li><Swatch kind="heat" /><span><b>Red ring + embers</b> last-hour volume ≥{HEAT.hotRatio}× the token&apos;s own baseline</span></li>
+            <li><Swatch kind="heat" /><span><b>Flame, ring &amp; embers</b> last-hour volume ≥{HEAT.hotRatio}× the token&apos;s own prior hourly rate and ≥${HEAT.minH1VolumeUsd}</span></li>
             <li><Swatch kind="ghost" /><span><b>Ghost Town</b> liquidity under ${GHOST.liquidityFloorUsd.toLocaleString()} or down ≥{GHOST.collapseFraction * 100}% from our recorded peak</span></li>
             <li><Swatch kind="buy" /><span><b>Warm walker</b> a wallet whose last trade was a buy, walking in</span></li>
             <li><Swatch kind="sell" /><span><b>Cool walker</b> a wallet that sold, walking away; size = trade size</span></li>
             <li><Swatch kind="rings" /><span><b>Rings</b> downtown: majors · middle: established · edge: launched &lt;24h</span></li>
           </ul>
+          <p>Smoke follows hourly volume. Dust marks ghosts. Wind leans toward the district gaining the most share. Selecting a house draws a crowd for inspection.</p>
+          <p><b>Scenery only</b> · Forest, river, lake and hills. Paths mark ring and district boundaries.</p>
           <div className="districts">
             <h3>Districts · share of long-tail 24h volume</h3>
             <ul>
