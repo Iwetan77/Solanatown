@@ -97,7 +97,7 @@ Playwright captured the village above and the following live views. The sample c
 
 ## Publishing and verification
 
-Open [the Almanac](http://localhost:3000/almanac) for a deterministic recap or [the facts API](http://localhost:3000/api/almanac) for its inputs. Embed the condensed edition from a deployed instance using the following markup on the same origin.
+Open [the Almanac](https://thesolanatown.vercel.app/almanac) for a deterministic recap or [the facts API](https://thesolanatown.vercel.app/api/almanac) for its inputs. Embed the condensed edition from a deployed instance using the following markup on the same origin.
 
 ```html
 <iframe src="/embed/almanac" title="SolanaTown daily almanac" width="560" height="520"></iframe>
@@ -117,7 +117,7 @@ On the original WSL host, export `LD_LIBRARY_PATH=$HOME/.cache/pw-libs/root/usr/
 
 - The map is a rotating sample. District area follows observed volume share, with minimum widths for readability, and a district is widened when it needs room for its houses (for example, many tokens whose CoinGecko categories haven't loaded yet). The labels always show the real share. If a district's plots run out, a house can move to the other maturity band of the same district; Town Hall says so. Use the displayed percentages and raw metrics.
 - A verdict starts at 100 and floors at zero. Unknown checks are skipped and listed, so a high score with sparse data offers little evidence. The latest 30 liquidity events can cover less than a day. Large turnover alone cannot establish wash trading. Scores are heuristics. They do not provide investment advice.
-- [Replay](http://localhost:3000/replay) follows up to 60 current long-tail pools by volume through 168 completed hourly slots. It shows price and volume only. The current selection introduces survivorship bias. Missing candles remain unknown.
+- [Replay](https://thesolanatown.vercel.app/replay) follows up to 60 current long-tail pools by volume through 168 completed hourly slots. It shows price and volume only. The current selection introduces survivorship bias. Missing candles remain unknown.
 - Local SQLite samples require incoming traffic and at least five minutes between observations. Inactive periods leave gaps. Unseen token peaks expire after 14 days. Launch cohorts are retained for 37 days. Peak liquidity is token-level across observed main pools. Pool switches can affect the comparison. The Almanac compares available observations within a day and only counts ghost transitions among matching tokens. Coverage can change while category metadata loads.
 - Launch cohorts use the observed DEX as a venue proxy. Only pools first observed under 24 hours old enter. Survival uses the first available observation at or after each mark. Rechecks can lag during downtime. A missing reading stays pending. No historic liquidity is inferred from candles.
 - The API plan, supported DEXs and returned wallet balance page limit coverage. Unknown PnL stays neutral. The browser wallet tests use a mock connection.

@@ -242,6 +242,6 @@ button:disabled {opacity:.6;cursor:not-allowed}
 @media (max-width:760px) {
   .degen-board {top:178px;left:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 330px)}
   .village-root:has(.townhall) .degen-board {display:none}
-  .walker-card {left:8px;right:8px;width:auto;bottom:118px;max-height:50dvh}
+  .walker-card {left:8px;right:8px;width:auto;bottom:136px;max-height:48dvh}
 }
 .dg-hot {font:800 10px var(--f-ui);font-style:normal;color:#fff;background:#e2552a;border-radius:6px;padding:1px 5px;margin-right:6px;vertical-align:2px}
